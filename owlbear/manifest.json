@@ -1,0 +1,15 @@
+{
+  "name": "Wanted Warriors – Exportar cena",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "description": "Exporta o mapa, a grade e os tokens da cena para importar no combate do Wanted Warriors.",
+  "author": "Wanted Warriors",
+  "icon": "/servidor-ficha-ww/owlbear/icon.svg",
+  "action": {
+    "title": "Exportar para o Wanted Warriors",
+    "icon": "/servidor-ficha-ww/owlbear/icon.svg",
+    "popover": "/servidor-ficha-ww/owlbear/popover.html",
+    "width": 360,
+    "height": 460
+  }
+}
