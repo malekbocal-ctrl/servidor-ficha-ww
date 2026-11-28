@@ -101,6 +101,8 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
 .obt .lk.auto{color:var(--fillb)}
 .obt .lk.man{color:var(--sea)}
 .obt select{width:100%}
+.obt select.oim{min-width:96px}
+.obt .oimx{font-size:.8rem;color:var(--muted)}
 .ob .obk{display:flex;align-items:center;gap:8px;font-size:.9rem}
 .ob .obk input{width:18px;height:18px;accent-color:var(--sea)}
 .bgp .st b{color:var(--ink)}
@@ -352,7 +354,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         </div>
         <p id="ob-info" class="nfh"></p>
         <table class="obt">
-          <thead><tr><th scope="col">Token</th><th scope="col">Casa</th><th scope="col">Vira</th></tr></thead>
+          <thead><tr><th scope="col">Token</th><th scope="col">Casa</th><th scope="col">Vira</th><th scope="col">Imagem</th></tr></thead>
           <tbody id="ob-list"></tbody>
         </table>
         <label class="obk"><input id="ob-clear" type="checkbox"> Tirar do tabuleiro as peças que não vieram do Owlbear</label>
@@ -605,15 +607,20 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var o = C.info[id] || {}, before = JSON.stringify(o);
     o.nome = f.nome; o.owner = f.owner_id; o.hp = f.hp; o.hpm = f.hpm; o.est = f.est; o.estm = f.estm; o.desl = f.desl;
     if(f.npc){ o.npc = true; } else { delete o.npc; }   // NPC: os jogadores veem só o estado de saúde
-    var k = pkey(f.portrait);
+    var src = o.tok || f.portrait, k = pkey(src);   // o.tok: imagem do token do Owlbear só nesta peça
     if(!k){ o.thumb = ""; o.pk = ""; }
-    else if(o.pk !== k){
-      if(thumbOf[k] !== undefined){ o.thumb = thumbOf[k]; o.pk = k; }
-      else {
+    else if(o.pk !== k || !o.thumb){
+      if(typeof thumbOf[k] === "string"){ o.thumb = thumbOf[k]; o.pk = k; }
+      else if(thumbOf[k] === undefined){   // null = miniatura sendo feita; quando ficar pronta, vale para todas as peças com essa imagem
         thumbOf[k] = null;
-        makeThumb(f.portrait).then(function(t){
+        makeThumb(src).then(function(t){
           thumbOf[k] = t;
-          var oi = C.info[id]; if(oi){ oi.thumb = t; oi.pk = k; persist(); render(); }
+          var mudou = false;
+          C.parts.forEach(function(p){
+            var oi = C.info[p.id], fi = F[p.id];
+            if(oi && (oi.pk !== k || !oi.thumb) && pkey(oi.tok || (fi && fi.portrait)) === k){ oi.thumb = t; oi.pk = k; mudou = true; }
+          });
+          if(mudou){ persist(); render(); }
         });
       }
     }
@@ -1848,13 +1855,24 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       sl.appendChild(g4);
       var auto = autos[i], lk = el("small", "lk" + (auto.v.indexOf("f:") === 0 ? " auto" : ""), auto.why);
       sl.value = auto.v; sl.setAttribute("data-auto", auto.v);
+      // imagem da peça no tabuleiro: a do token (padrão) ou o retrato da ficha. A ficha em si não muda.
+      var td4 = el("td"), oim = el("select", "oim"), oimx = el("span", "oimx", "do token");
+      oim.appendChild(new Option("Do token", "tok")); oim.appendChild(new Option("Da ficha", "ficha"));
+      oim.setAttribute("aria-label", "Imagem da peça do token " + (t.nome || ""));
+      if(!t.url){ oim.value = "ficha"; oim.disabled = true; }
+      var imgVis = function(){
+        var liga = sl.value.indexOf("f:") === 0 || sl.value.indexOf("c:") === 0;
+        oim.hidden = !liga; oimx.hidden = liga || sl.value === "ignorar";
+      };
       sl.addEventListener("change", function(){
         var manual = sl.value !== sl.getAttribute("data-auto");
         lk.textContent = manual ? "✋ escolhido à mão" : auto.why;
         lk.className = "lk" + (manual ? " man" : (auto.v.indexOf("f:") === 0 ? " auto" : ""));
+        imgVis();
       });
-      td3.appendChild(sl); td3.appendChild(lk);
-      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tb.appendChild(tr);
+      imgVis();
+      td3.appendChild(sl); td3.appendChild(lk); td4.appendChild(oim); td4.appendChild(oimx);
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4); tb.appendChild(tr);
     });
     obOrigin(); obCells();
     $("ob-prev").hidden = false; $("ob-ok").disabled = false;
@@ -1921,11 +1939,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     if(!OB){ return; }
     var o = obO(), mi = num($("ob-map").value), m = mi !== null && mi >= 0 ? OB.mapas[mi] : null;
     var plan = [], usado = {}, repetidos = 0;
-    document.querySelectorAll("#ob-list select").forEach(function(sl){
+    document.querySelectorAll("#ob-list select[data-i]").forEach(function(sl){
       var t = OB.tokens[num(sl.getAttribute("data-i"))], v = sl.value;
       if(v === "ignorar"){ return; }
       if(v.indexOf("f:") === 0){ if(usado[v]){ repetidos++; return; } usado[v] = true; }
-      plan.push({t: t, v: v, x: Math.floor(t.cx) - o.x, y: Math.floor(t.cy) - o.y});
+      var oim = sl.closest("tr").querySelector("select.oim");
+      plan.push({t: t, v: v, x: Math.floor(t.cx) - o.x, y: Math.floor(t.cy) - o.y, tok: !!t.url && (!oim || oim.value === "tok")});
     });
     // nomes dos NPCs novos: tokens com o mesmo nome ganham número (Goblin 1, Goblin 2…)
     var novos = plan.filter(function(p){ return p.v === "npc" || p.v.indexOf("c:") === 0; });
@@ -1945,7 +1964,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         }
         var f = src[p.v.slice(2)] || {}, d = f.data ? JSON.parse(JSON.stringify(f.data)) : null;
         if(d && d.S){ d.S.ident = d.S.ident || {}; d.S.ident.nome = p.nome; }
-        return {owner_id: me.id, npc: true, temp: true, nome: p.nome, data: d, portrait: f.portrait || p.t.url || null};
+        return {owner_id: me.id, npc: true, temp: true, nome: p.nome, data: d, portrait: (p.tok ? p.t.url : f.portrait) || f.portrait || p.t.url || null};
       });
       if(rows.length && semNpc){ throw new Error("para criar NPCs, rode antes o arquivo npcs.sql no Supabase."); }
       return rows.length ? sb.from("fichas").insert(rows).select("id,nome") : {data: []};
@@ -1976,6 +1995,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         var cur = part(p.id);
         if(cur){ cur.x = c.x; cur.y = c.y; movedLocal[p.id] = true; }
         else { C.parts.push({id: p.id, ini: null, x: c.x, y: c.y}); }
+        // ficha ligada: a peça pode usar a imagem do token sem trocar o retrato da ficha
+        if(p.v.indexOf("f:") === 0){
+          var oi = C.info[p.id] = C.info[p.id] || {};
+          if(p.tok && p.t.url !== F[p.id].portrait){ oi.tok = p.t.url; } else { delete oi.tok; }
+        }
         syncInfo(p.id);
       });
       var aviso = "";
