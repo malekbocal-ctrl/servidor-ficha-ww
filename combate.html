@@ -1741,13 +1741,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
      2. mesmo nome, mas a ficha já foi ligada a outro token: se for NPC, vira cópia; se for de jogador, Ignorar;
      3. NPC salvo com o nome sem o número ("Goblin 2" → "Goblin") → cópia temporária;
      4. parte do nome numa só ficha (ver obParcial);
-     5. senão, NPC rápido. Token oculto no Owlbear começa como Ignorar. */
+     5. NPC temporário que já está no tabuleiro com o mesmo nome (importar a mesma cena de novo);
+     6. senão, NPC rápido. Token oculto no Owlbear começa como Ignorar.
+     Fichas de verdade (1 a 4) sempre vêm antes dos NPCs temporários: um NPC rápido "Jyn" que sobrou de uma
+     importação anterior não pode tomar o lugar da ficha "Rocks D. Jyn". */
   function obDefault(t, usados){
     if(t.visivel === false){ return {v: "ignorar", why: "oculto no Owlbear"}; }
     var n = normName(t.nome), b = normName(baseName(t.nome));
-    // fichas fixas + temporárias que já estão no tabuleiro (importar a mesma cena de novo só move as peças)
+    // fichas fixas + temporárias que já estão no tabuleiro (usadas para reaproveitar cópias de NPC)
     var fixas = all.filter(function(x){ return !x.temp || part(x.id); });
-    var iguais = fixas.filter(function(x){ return n && normName(x.nome) === n; });
+    var iguais = all.filter(function(x){ return !x.temp && n && normName(x.nome) === n; });
     var livre = iguais.filter(function(x){ return !usados[x.id]; })[0];
     if(livre){
       usados[livre.id] = true;
@@ -1799,7 +1802,15 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var usados = {};
     var r = tokens.map(function(t){ return obDefault(t, usados); });
     tokens.forEach(function(t, i){ if(r[i].sem){ r[i] = obParcial(t, usados) || r[i]; } });
+    tokens.forEach(function(t, i){ if(r[i].sem){ r[i] = obTempIgual(t, usados) || r[i]; } });
     return r;
+  }
+  function obTempIgual(t, usados){
+    var n = normName(t.nome);
+    var x = all.filter(function(f){ return f.temp && part(f.id) && !usados[f.id] && n && normName(f.nome) === n; })[0];
+    if(!x){ return null; }
+    usados[x.id] = true;
+    return {v: "f:" + x.id, why: "🔗 automático: NPC temporário já no tabuleiro"};
   }
   function obOptLabel(x){ return (x.nome || "Sem nome") + ((!x.npc && x.profiles && x.profiles.display_name) ? " (" + x.profiles.display_name + ")" : ""); }
   function obSort(a, b){ return obOptLabel(a).localeCompare(obOptLabel(b), "pt-BR", {sensitivity: "base"}); }
