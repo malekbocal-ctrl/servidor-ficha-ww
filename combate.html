@@ -83,7 +83,23 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
 .bgp .bgc select{font:inherit;font-size:.9rem;padding:3px 6px;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
 .bgp .bgc input[type=range]{flex:none;width:140px;padding:0;accent-color:var(--sea)}
 .bgp .bgc .dck{flex:none;flex-direction:row;align-items:center}
-.bgp .bgf{cursor:pointer}
+.bgp .bgf,.ob .bgf{cursor:pointer}
+#dlg-ob{width:min(700px,94vw)}
+.ob{display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+.ob textarea{width:100%;font:12px/1.35 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:6px;resize:vertical}
+.ob .obr{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+.ob .obr label{display:flex;flex-direction:column;gap:3px;font-size:.88rem;font-weight:700}
+.ob input[type=number]{width:8ch;font:inherit;font-weight:400;padding:3px 6px;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
+.ob select{font:inherit;font-weight:400;font-size:.9rem;padding:3px 6px;color:var(--ink);background:var(--bg);border:1px solid var(--line);max-width:100%}
+.obt{width:100%;border-collapse:collapse;font-size:.9rem}
+.obt th{text-align:left;font-size:.8rem;color:var(--muted);font-weight:700;padding:4px 6px;border-bottom:1px solid var(--line)}
+.obt td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.obt .tn{display:flex;align-items:center;gap:8px}
+.obt .tn img{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;background:var(--bg)}
+.obt .out{color:var(--gold)}
+.obt select{width:100%}
+.ob .obk{display:flex;align-items:center;gap:8px;font-size:.9rem}
+.ob .obk input{width:18px;height:18px;accent-color:var(--sea)}
 .bgp .st b{color:var(--ink)}
 .tok{position:absolute;width:calc(var(--cell) - 4px);height:calc(var(--cell) - 4px);margin:2px;border-radius:50%;border:2px solid var(--sea);background:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--cell) * .38);color:var(--ink);user-select:none;-webkit-user-select:none;transition:left .12s,top .12s}
 .tok.mv{cursor:grab;touch-action:none}
@@ -257,6 +273,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="tt">Fundo do tabuleiro (todos veem; fica salvo até você trocar ou remover)</div>
     <label class="btn mini bgf">Escolher imagem…<input id="bg-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
     <button id="bg-del" class="mini dng" type="button">Remover fundo</button>
+    <button id="ob-open" class="mini" type="button">📥 Importar do Owlbear</button>
     <div class="bgc">
       <label>Encaixe
         <select id="bg-fit">
@@ -313,6 +330,38 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <option value="Cego"></option><option value="Amedrontado"></option><option value="Vantagem"></option>
   <option value="Desvantagem"></option><option value="Despertado"></option>
 </datalist>
+
+<dialog id="dlg-ob" aria-labelledby="ob-t">
+  <div class="dlg">
+    <header><h2 id="ob-t">Importar do Owlbear Rodeo</h2></header>
+    <div class="body ob">
+      <p class="nfh">No Owlbear, use a extensão <b>Wanted Warriors – Exportar cena</b>, clique em <b>Exportar cena</b> e depois em <b>Copiar</b> (ou <b>Baixar arquivo</b>). Cole aqui ou escolha o arquivo.</p>
+      <textarea id="ob-txt" rows="4" placeholder='Cole aqui o texto exportado ({"formato":"ww-owlbear", …})' aria-label="Texto exportado do Owlbear"></textarea>
+      <div class="obr">
+        <label class="btn mini bgf">Escolher arquivo…<input id="ob-file" type="file" accept=".json,application/json,text/plain" hidden></label>
+        <button id="ob-read" class="mini" type="button">Ler</button>
+      </div>
+      <div id="ob-prev" hidden>
+        <div class="obr">
+          <label>Mapa <select id="ob-map"></select></label>
+          <label title="Coluna do Owlbear que vira a coluna 1 do tabuleiro">Coluna inicial <input id="ob-ox" type="number" step="1"></label>
+          <label title="Linha do Owlbear que vira a linha 1 do tabuleiro">Linha inicial <input id="ob-oy" type="number" step="1"></label>
+        </div>
+        <p id="ob-info" class="nfh"></p>
+        <table class="obt">
+          <thead><tr><th scope="col">Token</th><th scope="col">Casa</th><th scope="col">Vira</th></tr></thead>
+          <tbody id="ob-list"></tbody>
+        </table>
+        <label class="obk"><input id="ob-clear" type="checkbox"> Tirar do tabuleiro as peças que não vieram do Owlbear</label>
+      </div>
+      <p id="ob-msg" class="msg" role="status" aria-live="polite"></p>
+    </div>
+    <footer>
+      <button id="ob-cancel" class="mini" type="button">Cancelar</button>
+      <button id="ob-ok" class="pri" type="button" disabled>Importar</button>
+    </footer>
+  </div>
+</dialog>
 
 <dialog id="dlg-npc" aria-labelledby="npc-t">
   <form class="dlg" id="npc-form" method="dialog">
@@ -1631,8 +1680,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       return sb.storage.from(BGB).upload(path, r.blob, {contentType: r.blob.type, upsert: false}).then(function(up){
         if(up.error){ throw up.error; }
         var url = sb.storage.from(BGB).getPublicUrl(path).data.publicUrl, prev = C.bg || {};
-        // mapa novo começa cobrindo a largura do tabuleiro; opacidade e grade continuam como estavam
-        C.bg = bgOf({url: url, nw: r.w, nh: r.h, fit: "largura", w: N, x: 0, y: 0, op: prev.op || 1, grid: prev.grid !== false});
+        // mapa novo começa cobrindo a largura do tabuleiro; opacidade e grade continuam como estavam.
+        // Se o fundo atual veio do Owlbear (imagem de fora), a nova imagem fica no mesmo lugar.
+        var geo = prev.url && !bgPath(prev.url) ? prev : {fit: "largura", w: N, x: 0, y: 0};
+        C.bg = bgOf({url: url, nw: r.w, nh: r.h, fit: geo.fit, w: geo.w, x: geo.x, y: geo.y, op: prev.op || 1, grid: prev.grid !== false});
         bgFill(); persist(); render();
         return waitSaved().then(function(){
           bgSay("Fundo salvo ✓ Todos já estão vendo.", "ok");
@@ -1649,6 +1700,211 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       bgSay("Fundo removido.", "ok");
       if(p){ sb.storage.from(BGB).remove([p]).then(function(){}, function(){}); }
     });
+  });
+
+  /* ---- Importar do Owlbear Rodeo ----
+     A extensão (pasta owlbear/) gera um JSON "ww-owlbear" com mapas e tokens em casas da grade do Owlbear.
+     Aqui o mestre escolhe o mapa, qual casa do Owlbear vira o canto do tabuleiro e o que cada token vira. */
+  var OB = null, dlgO = $("dlg-ob");
+  function obSay(t, c){ $("ob-msg").textContent = t || ""; $("ob-msg").className = "msg" + (c ? " " + c : ""); }
+  function closeOb(){ if(dlgO.close){ dlgO.close(); } else { dlgO.removeAttribute("open"); } }
+  function normName(s){ return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+  function baseName(s){ return normName(s).replace(/\s*\d+$/, ""); }
+  $("ob-open").addEventListener("click", function(){
+    OB = null; $("ob-prev").hidden = true; $("ob-ok").disabled = true; obSay("");
+    if(dlgO.showModal){ dlgO.showModal(); } else { dlgO.setAttribute("open", ""); }
+    $("ob-txt").focus();
+  });
+  $("ob-cancel").addEventListener("click", closeOb);
+  $("ob-file").addEventListener("change", function(){
+    var f = this.files && this.files[0]; this.value = "";
+    if(!f){ return; }
+    f.text().then(function(t){ $("ob-txt").value = t; obRead(); }, function(){ obSay("Não foi possível ler o arquivo.", "err"); });
+  });
+  $("ob-read").addEventListener("click", obRead);
+  function obParse(t){
+    var o; try { o = JSON.parse(String(t || "").trim()); } catch(e){ throw new Error("o texto não está completo. Copie de novo na extensão."); }
+    if(!o || o.formato !== "ww-owlbear"){ throw new Error("esse texto não veio da extensão Wanted Warriors – Exportar cena."); }
+    var fin = function(v){ return typeof v === "number" && isFinite(v); };
+    o.mapas = (Array.isArray(o.mapas) ? o.mapas : []).filter(function(m){ return m && typeof m.url === "string" && fin(m.x) && fin(m.y) && fin(m.w) && m.w > 0; });
+    o.tokens = (Array.isArray(o.tokens) ? o.tokens : []).filter(function(t){ return t && fin(t.cx) && fin(t.cy); });
+    o.grade = o.grade || {};
+    return o;
+  }
+  /* Escolha padrão de cada token: ficha com o mesmo nome; NPC salvo com o mesmo nome (sem o número) vira cópia; senão, NPC rápido */
+  function obDefault(t){
+    if(t.visivel === false){ return "ignorar"; }
+    var n = normName(t.nome), b = baseName(t.nome);
+    var f = all.filter(function(x){ return !x.npc && normName(x.nome) === n; })[0];
+    if(f){ return "f:" + f.id; }
+    var npc = all.filter(function(x){ return x.npc && !x.temp && (normName(x.nome) === n || normName(x.nome) === b); })[0];
+    if(npc){ return "c:" + npc.id; }
+    return "npc";
+  }
+  function obRead(){
+    obSay("");
+    try { OB = obParse($("ob-txt").value); } catch(e){ OB = null; $("ob-prev").hidden = true; $("ob-ok").disabled = true; obSay("Erro: " + e.message, "err"); return; }
+    var ms = $("ob-map"); ms.textContent = "";
+    ms.appendChild(new Option("Sem mapa (manter o fundo atual)", "-1"));
+    var best = -1, area = -1;
+    OB.mapas.forEach(function(m, i){
+      ms.appendChild(new Option((m.nome || "Mapa") + " · " + Math.round(m.w * 10) / 10 + " × " + Math.round(m.h * 10) / 10 + " casas" + (m.visivel === false ? " (oculto)" : ""), String(i)));
+      if(m.visivel !== false && m.w * m.h > area){ area = m.w * m.h; best = i; }
+    });
+    ms.value = String(best);
+    var tb = $("ob-list"); tb.textContent = "";
+    var players = all.filter(function(x){ return !x.npc; }), npcs = all.filter(function(x){ return x.npc && !x.temp; });
+    OB.tokens.forEach(function(t, i){
+      var tr = el("tr"), td1 = el("td"), tn = el("div", "tn"), im = el("img");
+      im.alt = ""; im.src = t.url || ""; im.referrerPolicy = "no-referrer"; im.onerror = function(){ im.style.visibility = "hidden"; };
+      tn.appendChild(im); tn.appendChild(document.createTextNode((t.nome || "Token") + (t.visivel === false ? " (oculto)" : ""))); td1.appendChild(tn);
+      var td2 = el("td", "cell"), td3 = el("td"), sl = el("select"); sl.setAttribute("data-i", String(i));
+      sl.setAttribute("aria-label", "O que o token " + (t.nome || "") + " vira");
+      sl.appendChild(new Option("NPC rápido temporário (com a imagem do token)", "npc"));
+      if(npcs.length){ var g1 = el("optgroup"); g1.label = "Cópia temporária de um NPC"; npcs.forEach(function(x){ g1.appendChild(new Option(x.nome || "NPC", "c:" + x.id)); }); sl.appendChild(g1); }
+      if(players.length){ var g2 = el("optgroup"); g2.label = "Ficha"; players.forEach(function(x){ g2.appendChild(new Option((x.nome || "Sem nome") + ((x.profiles && x.profiles.display_name) ? " (" + x.profiles.display_name + ")" : ""), "f:" + x.id)); }); sl.appendChild(g2); }
+      sl.appendChild(new Option("Ignorar", "ignorar"));
+      sl.value = obDefault(t);
+      td3.appendChild(sl);
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tb.appendChild(tr);
+    });
+    obOrigin(); obCells();
+    $("ob-prev").hidden = false; $("ob-ok").disabled = false;
+    var tipo = OB.grade.tipo || "SQUARE";
+    if(!OB.tokens.length && !OB.mapas.length){ obSay("A cena não tem mapa nem tokens.", "err"); $("ob-ok").disabled = true; }
+    else if(tipo !== "SQUARE"){ obSay("A grade dessa cena não é quadrada (" + tipo + "): as posições vão ficar aproximadas.", "err"); }
+  }
+  /* Canto do tabuleiro: o canto do mapa escolhido; sem mapa, o token mais acima/à esquerda */
+  function obOrigin(){
+    var mi = num($("ob-map").value), m = mi !== null && mi >= 0 ? OB.mapas[mi] : null, ox = 0, oy = 0;
+    if(m){ ox = Math.floor(m.x + 1e-6); oy = Math.floor(m.y + 1e-6); }
+    else {
+      var vis = OB.tokens.filter(function(t){ return t.visivel !== false; });
+      if(vis.length){ ox = Math.min.apply(null, vis.map(function(t){ return Math.floor(t.cx); })); oy = Math.min.apply(null, vis.map(function(t){ return Math.floor(t.cy); })); }
+    }
+    $("ob-ox").value = ox; $("ob-oy").value = oy;
+  }
+  function obO(){ return {x: num($("ob-ox").value) || 0, y: num($("ob-oy").value) || 0}; }
+  function obCells(){
+    if(!OB){ return; }
+    var o = obO(), fora = 0;
+    document.querySelectorAll("#ob-list tr").forEach(function(tr, i){
+      var t = OB.tokens[i], x = Math.floor(t.cx) - o.x, y = Math.floor(t.cy) - o.y, td = tr.querySelector("td.cell");
+      var out = x < 0 || y < 0 || x >= N || y >= N;
+      td.textContent = out ? "fora" : (x + 1) + ", " + (y + 1);
+      td.className = "cell" + (out ? " out" : "");
+      td.title = out ? "Fora do tabuleiro de 20 × 20: vai para a casa livre mais próxima" : "Coluna " + (x + 1) + ", linha " + (y + 1);
+      if(out && tr.querySelector("select").value !== "ignorar"){ fora++; }
+    });
+    var mi = num($("ob-map").value), m = mi !== null && mi >= 0 ? OB.mapas[mi] : null;
+    $("ob-info").textContent = (m ? "Mapa de " + Math.round(m.w * 10) / 10 + " × " + Math.round(m.h * 10) / 10 + " casas; o tabuleiro tem 20 × 20 (o que passar fica de fora). " : "") +
+      (fora ? fora + (fora === 1 ? " token está fora" : " tokens estão fora") + " do tabuleiro e vão para a casa livre mais próxima. Mude a coluna/linha inicial para enquadrar." : "");
+  }
+  $("ob-map").addEventListener("change", function(){ obOrigin(); obCells(); });
+  ["ob-ox", "ob-oy"].forEach(function(id){ $(id).addEventListener("input", obCells); });
+  $("ob-list").addEventListener("change", obCells);
+
+  function nearFree(x, y, taken){
+    x = Math.max(0, Math.min(N - 1, x)); y = Math.max(0, Math.min(N - 1, y));
+    var best = null, bd = Infinity;
+    for(var yy = 0; yy < N; yy++){ for(var xx = 0; xx < N; xx++){
+      if(taken[xx + "," + yy]){ continue; }
+      var d = Math.abs(xx - x) + Math.abs(yy - y);
+      if(d < bd){ bd = d; best = {x: xx, y: yy}; }
+    } }
+    return best || {x: x, y: y};
+  }
+  /* Copia a imagem do Owlbear para a pasta mapas. Se o Owlbear não deixar baixar, usa o endereço de lá. */
+  function obMapUrl(m){
+    return fetch(m.url, {mode: "cors", credentials: "omit"}).then(function(r){
+      if(!r.ok){ throw new Error("HTTP " + r.status); }
+      return r.blob();
+    }).then(function(b){
+      return shrink(new File([b], "mapa", {type: b.type || "image/png"}), 3000);
+    }).then(function(r){
+      var path = "combate/" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8) + "." + r.ext;
+      return sb.storage.from(BGB).upload(path, r.blob, {contentType: r.blob.type, upsert: false}).then(function(up){
+        if(up.error){ throw up.error; }
+        return {url: sb.storage.from(BGB).getPublicUrl(path).data.publicUrl, nw: r.w, nh: r.h, copiado: true};
+      });
+    }).catch(function(){ return {url: m.url, nw: (m.px && m.px.w) || 0, nh: (m.px && m.px.h) || 0, copiado: false}; });
+  }
+  $("ob-ok").addEventListener("click", function(){
+    if(!OB){ return; }
+    var o = obO(), mi = num($("ob-map").value), m = mi !== null && mi >= 0 ? OB.mapas[mi] : null;
+    var plan = [], usado = {}, repetidos = 0;
+    document.querySelectorAll("#ob-list select").forEach(function(sl){
+      var t = OB.tokens[num(sl.getAttribute("data-i"))], v = sl.value;
+      if(v === "ignorar"){ return; }
+      if(v.indexOf("f:") === 0){ if(usado[v]){ repetidos++; return; } usado[v] = true; }
+      plan.push({t: t, v: v, x: Math.floor(t.cx) - o.x, y: Math.floor(t.cy) - o.y});
+    });
+    // nomes dos NPCs novos: tokens com o mesmo nome ganham número (Goblin 1, Goblin 2…)
+    var novos = plan.filter(function(p){ return p.v === "npc" || p.v.indexOf("c:") === 0; });
+    var nomeBase = function(p){ return p.v === "npc" ? (p.t.nome || "NPC") : ((F[p.v.slice(2)] || {}).nome || p.t.nome || "NPC"); };
+    var cont = {}, seq = {};
+    novos.forEach(function(p){ var k = nomeBase(p); cont[k] = (cont[k] || 0) + 1; });
+    novos.forEach(function(p){ var k = nomeBase(p); seq[k] = (seq[k] || 0) + 1; p.nome = cont[k] > 1 ? k + " " + seq[k] : k; });
+    $("ob-ok").disabled = true; obSay("Importando…");
+    var srcIds = novos.filter(function(p){ return p.v !== "npc"; }).map(function(p){ return p.v.slice(2); });
+    (srcIds.length ? sb.from("fichas").select("id,data,portrait").in("id", srcIds) : Promise.resolve({data: []})).then(function(r){
+      if(r.error){ throw r.error; }
+      var src = {}; (r.data || []).forEach(function(f){ src[f.id] = f; });
+      var rows = novos.map(function(p){
+        if(p.v === "npc"){
+          return {owner_id: me.id, npc: true, temp: true, nome: p.nome, portrait: p.t.url || null,
+            data: npcData({nome: p.nome, vida: 30, est: 0, desl: 5, acerto: 5, dano: "1d6"})};
+        }
+        var f = src[p.v.slice(2)] || {}, d = f.data ? JSON.parse(JSON.stringify(f.data)) : null;
+        if(d && d.S){ d.S.ident = d.S.ident || {}; d.S.ident.nome = p.nome; }
+        return {owner_id: me.id, npc: true, temp: true, nome: p.nome, data: d, portrait: f.portrait || p.t.url || null};
+      });
+      if(rows.length && semNpc){ throw new Error("para criar NPCs, rode antes o arquivo npcs.sql no Supabase."); }
+      return rows.length ? sb.from("fichas").insert(rows).select("id,nome") : {data: []};
+    }).then(function(r){
+      if(r.error){ throw r.error; }
+      var porNome = {}; (r.data || []).forEach(function(x){ porNome[x.nome] = x.id; });
+      novos.forEach(function(p){ p.id = porNome[p.nome]; });
+      plan.forEach(function(p){ if(p.v.indexOf("f:") === 0){ p.id = p.v.slice(2); } });
+      return loadAll().then(function(){ return m ? obMapUrl(m) : null; });
+    }).then(function(img){
+      var ids = {}; plan.forEach(function(p){ if(p.id){ ids[p.id] = true; } });
+      if($("ob-clear").checked){
+        // NPCs temporários que saem do tabuleiro não seriam mais apagados no "Encerrar combate": apaga agora
+        var fora = C.parts.filter(function(p){ return !ids[p.id] && F[p.id] && F[p.id].temp; }).map(function(p){ return p.id; });
+        C.parts = C.parts.filter(function(p){ return ids[p.id]; });
+        Object.keys(C.info).forEach(function(k){ if(!part(k)){ delete C.info[k]; } });
+        if(fora.length){
+          sb.from("fichas").delete().in("id", fora).eq("temp", true).then(function(d){
+            if(!d.error){ fora.forEach(function(id){ delete F[id]; }); loadAll(); }
+          });
+        }
+      }
+      var taken = {};
+      C.parts.forEach(function(p){ if(!ids[p.id]){ taken[p.x + "," + p.y] = true; } });
+      plan.forEach(function(p){
+        if(!p.id || !F[p.id]){ return; }
+        var c = nearFree(p.x, p.y, taken); taken[c.x + "," + c.y] = true;
+        var cur = part(p.id);
+        if(cur){ cur.x = c.x; cur.y = c.y; movedLocal[p.id] = true; }
+        else { C.parts.push({id: p.id, ini: null, x: c.x, y: c.y}); }
+        syncInfo(p.id);
+      });
+      var aviso = "";
+      if(img){
+        var prev = C.bg || {}, oldPath = bgPath(prev.url);
+        C.bg = bgOf({url: img.url, nw: img.nw, nh: img.nh, fit: "largura", w: m.w, x: m.x - o.x, y: m.y - o.y, op: prev.op || 1, grid: prev.grid !== false});
+        if(oldPath && img.url !== prev.url){ sb.storage.from(BGB).remove([oldPath]).then(function(){}, function(){}); }
+        if(!img.copiado){ aviso = " O mapa ficou com o endereço do Owlbear (não deu para copiar): se ele sumir, ou não aparecer no Discord, envie o arquivo do mapa em “Escolher imagem…”, que a posição continua."; }
+      }
+      persist(); render(); bgFill();
+      closeOb();
+      var n = plan.filter(function(p){ return p.id && F[p.id]; }).length;
+      say("Importado do Owlbear: " + n + (n === 1 ? " peça" : " peças") + (img ? " e o mapa" : "") + "." +
+        (repetidos ? " " + repetidos + " token(s) apontavam para a mesma ficha e ficaram de fora." : "") + aviso, aviso ? "err" : "ok");
+    }).catch(function(e){
+      obSay("Erro ao importar: " + ((e && e.message) || e), "err");
+    }).then(function(){ $("ob-ok").disabled = false; });
   });
 
   /* ---- Mestre: iniciar e encerrar ---- */
