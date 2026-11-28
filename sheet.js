@@ -591,10 +591,11 @@ function rollAtkLabels(){
   atkReg.forEach(function(r){ r.b.innerHTML = ICON_D20 + "d20 " + fmtMod(atkMod(r.it.t)); });
 }
 
-function save(){
-  CLOUD.save({S:S, BASE:BASE, BONUS:BONUS, SW:SW, seed2:true, uses:uses, nid:nid, aw:awakened,
-    hp:hp.value, est:est.value, hpm:hp.max, estm:est.max});
+function snap(){
+  return {S:S, BASE:BASE, BONUS:BONUS, SW:SW, seed2:true, uses:uses, nid:nid, aw:awakened,
+    hp:hp.value, est:est.value, hpm:hp.max, estm:est.max};
 }
+function save(){ CLOUD.save(snap()); }
 function show(){ refreshUI(); rollAtkLabels(); save(); stSchedule(); }
 
 function spend(n){ est.value = Math.max(0, +est.value - n); show(); }
@@ -984,10 +985,31 @@ document.getElementById("reset-uses").addEventListener("click", function(){ rese
     img.hidden = !has; chg.hidden = !has; rm.hidden = !has; ph.hidden = has;
     box.classList.toggle("has", has);
   }
-  setImg(CLOUD.portrait || "");
+  var cur = CLOUD.portrait || "";
+  setImg(cur);
+  CLOUD.onPortrait = function(p){ cur = p || ""; setImg(cur); };   // trocada em outro lugar
+  /* A imagem vai para o Storage do Supabase (pasta "retratos") e a ficha guarda só o endereço.
+     Se a pasta ainda não existir (fase3.sql não rodado), guarda dentro da ficha, como antes. */
+  function guardar(blob, dataUrl){
+    var old = cur;
+    return (CLOUD.uploadPortrait ? CLOUD.uploadPortrait(blob) : Promise.reject(new Error("sem Storage"))).then(function(url){
+      cur = url;
+      return CLOUD.savePortrait(url).then(function(ok){
+        if(ok === false){ CLOUD.removeStored(url); cur = old; return false; }   // não gravou na ficha: some com a nova
+        if(old && old !== url){ CLOUD.removeStored(old); }
+        return true;
+      });
+    }, function(e){
+      if(!dataUrl){ return false; }
+      cur = dataUrl;
+      toast("A imagem foi salva dentro da ficha: o armazenamento de imagens ainda não está pronto (" + (e && e.message || e) + ").");
+      return CLOUD.savePortrait(dataUrl).then(function(ok){ if(ok !== false && old && CLOUD.removeStored){ CLOUD.removeStored(old); } return ok !== false; });
+    });
+  }
   rm.addEventListener("click", function(ev){
     ev.preventDefault(); ev.stopPropagation();
-    CLOUD.savePortrait("");
+    var old = cur; cur = "";
+    CLOUD.savePortrait("").then(function(ok){ if(ok !== false && CLOUD.removeStored){ CLOUD.removeStored(old); } });
     setImg(""); file.value = "";
   });
   file.addEventListener("change", function(){
@@ -1001,52 +1023,104 @@ document.getElementById("reset-uses").addEventListener("click", function(){ rese
       c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
       c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      var data = c.toDataURL("image/webp", 0.88);
-      if(data.indexOf("data:image/webp") !== 0){ data = c.toDataURL("image/jpeg", 0.88); }
-      setImg(data);
-      CLOUD.savePortrait(data);
+      var data = c.toDataURL("image/webp", 0.88), type = "image/webp";
+      if(data.indexOf("data:image/webp") !== 0){ data = c.toDataURL("image/jpeg", 0.88); type = "image/jpeg"; }
+      setImg(data);   // mostra na hora; o endereço definitivo chega depois do envio
       file.value = "";
+      c.toBlob(function(blob){ guardar(blob || dataToBlob(data), data); }, type, 0.88);
     };
     im.onerror = function(){ URL.revokeObjectURL(url); alert("Não foi possível ler essa imagem."); file.value = ""; };
     im.src = url;
   });
+  function dataToBlob(d){
+    var m = /^data:([^;,]+);base64,(.*)$/.exec(d || ""); if(!m){ return null; }
+    var bin = atob(m[2]), a = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++){ a[i] = bin.charCodeAt(i); }
+    return new Blob([a], {type: m[1]});
+  }
+  /* Imagem antiga guardada dentro da ficha: passa para o Storage sozinha, uma vez.
+     Se não der (sem a pasta, sem internet), fica como está. */
+  if(/^data:image\//.test(cur) && CLOUD.uploadPortrait){
+    var b0 = null; try { b0 = dataToBlob(cur); } catch(e){}
+    if(b0){
+      setTimeout(function(){
+        if(!/^data:image\//.test(cur)){ return; }
+        var old0 = cur;
+        CLOUD.uploadPortrait(b0).then(function(u){
+          if(cur !== old0){ CLOUD.removeStored(u); return; }   // a imagem foi trocada nesse meio-tempo
+          return CLOUD.savePortrait(u).then(function(ok){
+            if(ok === false){ CLOUD.removeStored(u); return; }
+            cur = u; setImg(cur);
+          });
+        }, function(){ cur = old0; });
+      }, 1500);
+    }
+  }
 })();
 
 hp.max = BASE.vig * 20; hp.value = hp.max;
 est.max = BASE.eng * 5; est.value = est.max;
 markDerived();
 
-try {
-  var sv = CLOUD.data || null;
-  if(sv && sv.S && SECS.every(function(k){ return Array.isArray(sv.S[k]); })){
-    S = sv.S; S.ident = S.ident || {}; S.ataques = Array.isArray(S.ataques) ? S.ataques : [];
-    if(sv.BASE){ Object.keys(BASE).forEach(function(k){ if(typeof sv.BASE[k] === "number"){ BASE[k] = Math.max(0, sv.BASE[k]); } }); }
-    if(sv.BONUS){ Object.keys(BONUS).forEach(function(k){ if(typeof sv.BONUS[k] === "number"){ BONUS[k] = sv.BONUS[k]; } }); }
-    if(sv.SW){ Object.keys(SW).forEach(function(k){ if(typeof sv.SW[k] === "boolean"){ SW[k] = sv.SW[k]; } }); }
-    else if(BONUS.cc === 15){ BONUS.cc = 0; }
-    uses = sv.uses || {}; nid = sv.nid || 1000;
-    if(!sv.seed2){
-      ["despertar", "ativas", "passivas"].forEach(function(k){
-        if(!S[k].length){ S[k] = DEF[k].map(function(a){ return {id:nid++, n:a[0], c:a[1], d:a[2]}; }); }
-      });
-    } awakened = !!sv.aw && S.despertar.length > 0;
-    if(+sv.hpm > 0){ hp.max = sv.hpm; } if(+sv.estm > 0){ est.max = sv.estm; }
-    hp.value = sv.hp; est.value = sv.est;
-    markDerived();
+/* Carrega os dados salvos (na abertura e quando chega uma versão nova de outro lugar) */
+function loadSaved(sv){
+  if(!(sv && sv.S && SECS.every(function(k){ return Array.isArray(sv.S[k]); }))){ return false; }
+  S = sv.S; S.ident = S.ident || {}; S.ataques = Array.isArray(S.ataques) ? S.ataques : [];
+  if(sv.BASE){ Object.keys(BASE).forEach(function(k){ if(typeof sv.BASE[k] === "number"){ BASE[k] = Math.max(0, sv.BASE[k]); } }); }
+  if(sv.BONUS){ Object.keys(BONUS).forEach(function(k){ if(typeof sv.BONUS[k] === "number"){ BONUS[k] = sv.BONUS[k]; } }); }
+  if(sv.SW){ Object.keys(SW).forEach(function(k){ if(typeof sv.SW[k] === "boolean"){ SW[k] = sv.SW[k]; } }); }
+  else if(BONUS.cc === 15){ BONUS.cc = 0; }
+  uses = sv.uses || {}; nid = sv.nid || 1000;
+  if(!sv.seed2){
+    ["despertar", "ativas", "passivas"].forEach(function(k){
+      if(!S[k].length){ S[k] = DEF[k].map(function(a){ return {id:nid++, n:a[0], c:a[1], d:a[2]}; }); }
+    });
   }
-} catch(e){}
+  awakened = !!sv.aw && S.despertar.length > 0;
+  if(+sv.hpm > 0){ hp.max = sv.hpm; } if(+sv.estm > 0){ est.max = sv.estm; }
+  hp.value = sv.hp; est.value = sv.est;
+  markDerived();
+  return true;
+}
+function normalizeS(){
+  S.classes = Array.isArray(S.classes) ? S.classes.filter(function(c, i, a){ return classObj(c) && a.indexOf(c) === i; }).slice(0, MAX_CLASSES) : [];
+  if(!S.apt || typeof S.apt !== "object" || Array.isArray(S.apt)){ S.apt = {}; }
+  if(POLY.indexOf(S.poly) < 0 || S.classes.indexOf("Infantaria") < 0){ S.poly = ""; }
+  S.dmUsed = Math.max(0, parseInt(S.dmUsed, 10) || 0);
+  if(!S.act || typeof S.act !== "object" || Array.isArray(S.act)){ S.act = {}; }
+  ["pad", "mov"].forEach(function(k){
+    var m = parseInt(S.act[k + "Max"], 10), u = parseInt(S.act[k + "Used"], 10);
+    S.act[k + "Max"] = isNaN(m) ? 1 : Math.max(0, Math.min(9, m));
+    S.act[k + "Used"] = isNaN(u) ? 0 : Math.max(0, Math.min(u, S.act[k + "Max"]));
+  });
+  APTS.forEach(function(a){ var v = parseInt(S.apt[a.n], 10); S.apt[a.n] = isNaN(v) || v < 0 ? 0 : v; });
+}
+try { loadSaved(CLOUD.data || null); } catch(e){}
+normalizeS();
 
-S.classes = Array.isArray(S.classes) ? S.classes.filter(function(c, i, a){ return classObj(c) && a.indexOf(c) === i; }).slice(0, MAX_CLASSES) : [];
-if(!S.apt || typeof S.apt !== "object" || Array.isArray(S.apt)){ S.apt = {}; }
-if(POLY.indexOf(S.poly) < 0 || S.classes.indexOf("Infantaria") < 0){ S.poly = ""; }
-S.dmUsed = Math.max(0, parseInt(S.dmUsed, 10) || 0);
-if(!S.act || typeof S.act !== "object" || Array.isArray(S.act)){ S.act = {}; }
-["pad", "mov"].forEach(function(k){
-  var m = parseInt(S.act[k + "Max"], 10), u = parseInt(S.act[k + "Used"], 10);
-  S.act[k + "Max"] = isNaN(m) ? 1 : Math.max(0, Math.min(9, m));
-  S.act[k + "Used"] = isNaN(u) ? 0 : Math.max(0, Math.min(u, S.act[k + "Max"]));
-});
-APTS.forEach(function(a){ var v = parseInt(S.apt[a.n], 10); S.apt[a.n] = isNaN(v) || v < 0 ? 0 : v; });
+/* Ficha ao vivo (ficha.html): o estado atual, para juntar com o que mudou em outro lugar,
+   e como mostrar uma versão juntada sem recarregar a página. */
+CLOUD.snapshot = snap;
+CLOUD.apply = function(sv){
+  /* Só redesenha as listas se elas mudaram: assim quem está digitando não perde o cursor
+     quando o mestre muda só a Vida, a Estamina ou as ações */
+  function lists(){ return JSON.stringify([S.ataques, S.tecnicas, S.despertar, S.ativas, S.passivas, S.classes, S.poly]); }
+  var before = lists(), wasAw = awakened, oldS = S;
+  try { if(!loadSaved(JSON.parse(JSON.stringify(sv)))){ return; } } catch(e){ S = oldS; return; }
+  normalizeS();
+  if(lists() !== before){ renderAll(); }
+  else {
+    // mesmas listas: mantém os mesmos objetos, porque os botões e campos da tela apontam para eles
+    ["ataques"].concat(SECS).forEach(function(k){ S[k] = oldS[k]; });
+  }
+  document.querySelectorAll(".ed-id").forEach(function(e){
+    var k = e.getAttribute("data-k"), v = S.ident[k] !== undefined ? S.ident[k] : DEF.ident[k];
+    if(document.activeElement !== e && e.textContent !== v){ e.textContent = v; }
+  });
+  refreshUI(); rollAtkLabels();
+  if(wasAw && !awakened){ stopAwakeMusic(); }
+  stSchedule();
+};
 
 document.querySelectorAll(".ed-id").forEach(function(e){
   var k = e.getAttribute("data-k");

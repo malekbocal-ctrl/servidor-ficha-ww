@@ -71,9 +71,10 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
   --grid:color-mix(in srgb,var(--muted) 45%,transparent);
   background-image:linear-gradient(to right,var(--grid) 1px,transparent 1px),linear-gradient(to bottom,var(--grid) 1px,transparent 1px);
   background-size:var(--cell) var(--cell);touch-action:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.tok{position:absolute;width:calc(var(--cell) - 4px);height:calc(var(--cell) - 4px);margin:2px;border-radius:50%;border:2px solid var(--sea);background:var(--bg);overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--cell) * .38);color:var(--ink);user-select:none;-webkit-user-select:none;transition:left .12s,top .12s}
+.tok{position:absolute;width:calc(var(--cell) - 4px);height:calc(var(--cell) - 4px);margin:2px;border-radius:50%;border:2px solid var(--sea);background:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--cell) * .38);color:var(--ink);user-select:none;-webkit-user-select:none;transition:left .12s,top .12s}
 .tok.mv{cursor:grab;touch-action:none}
-.tok img{width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
+.tok img{width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
+.tok .cb{position:absolute;top:-5px;right:-6px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--red);color:#fff;font-size:10px;line-height:15px;text-align:center;font-weight:700;pointer-events:none;box-shadow:0 0 0 1px var(--panel)}
 .tok.drag{cursor:grabbing;transition:none;z-index:5;box-shadow:0 4px 12px rgba(0,0,0,.4)}
 .tok.mine{border-color:var(--fillb)}
 .tok.cur{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
@@ -113,6 +114,45 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
 .amenu footer{display:flex;gap:8px;align-items:center;padding:8px 12px;font-size:.82rem;color:var(--muted)}
 .amenu footer .sp{flex:1}
 .amenu .empty{padding:8px 12px}
+.amenu .dmg{padding:8px 12px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.amenu .dmg .tt{flex:1 0 100%;font-size:.82rem;font-weight:700;color:var(--muted)}
+.amenu .dmg input{width:7ch;font:inherit;font-size:.9rem;padding:2px 6px;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
+.amenu .dmg .out{flex:1 0 100%}
+.amenu .dmg .out b{font-size:1.2rem}
+.amenu .dmg .note{flex:1 0 100%;font-size:.82rem;color:var(--muted)}
+.amenu .dmg .note.ok{color:var(--fillb)} .amenu .dmg .note.err{color:var(--red)}
+button.gd{border-color:var(--gold);color:var(--gold)}
+button.gd:hover:not(:disabled){background:var(--gold);color:#14283b}
+
+/* ---- Condições ---- */
+.conds{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.cnd{display:inline-flex;align-items:center;gap:3px;font-size:.75rem;font-weight:700;line-height:1.3;padding:0 7px;border:1px solid var(--red);color:var(--red);border-radius:999px;white-space:nowrap}
+.cnd small{font-weight:400;color:var(--muted)}
+.cnd button{border:0;padding:0 0 0 2px;font-size:.8rem;line-height:1;color:inherit;background:none}
+.cnd button:hover:not(:disabled){background:none;color:var(--ink)}
+.cadd{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cadd input[type=text]{flex:1 1 9em;min-width:0;font:inherit;font-size:.9rem;padding:2px 6px;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
+
+/* ---- Histórico ---- */
+.logh{display:flex;align-items:baseline;gap:8px;margin-top:18px}
+.logh .lgp{font-family:"Alegreya Sans",system-ui,sans-serif;font-size:.8rem;font-weight:700;padding:0 8px;border-radius:999px;background:var(--gold);color:#14283b}
+.logsub{font-size:.8rem;color:var(--muted);margin:-4px 0 6px}
+.log{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.le{border-left:3px solid var(--line);padding:3px 0 3px 8px;font-size:.88rem;line-height:1.35}
+.le .lt{font-size:.75rem;color:var(--muted)}
+.le .lt b{color:var(--ink);font-weight:700}
+.le .lx{overflow-wrap:anywhere}
+.le .la{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:3px;font-size:.78rem;color:var(--muted)}
+.le .la button{padding:1px 9px;font-size:.82rem}
+.le.t-ataque{border-left-color:var(--sea)}
+.le.t-dano,.le.t-vida{border-left-color:var(--red)}
+.le.t-est{border-left-color:var(--fillb)}
+.le.t-condicao{border-left-color:var(--gold)}
+.le.t-turno,.le.t-sistema{border-left-color:var(--muted);color:var(--muted)}
+.le.s-pendente{background:color-mix(in srgb,var(--gold) 14%,transparent);border-left-color:var(--gold)}
+.le.s-desfeito .lx,.le.s-recusado .lx{text-decoration:line-through;color:var(--muted)}
+.tag{font-weight:700;padding:0 6px;border:1px solid currentColor;border-radius:999px}
+.tag.wait{color:var(--gold)} .tag.ok{color:var(--fillb)} .tag.no{color:var(--muted)}
 
 /* ---- Controlador ---- */
 .ctl{background:var(--panel);border:1px solid var(--line);padding:14px 16px}
@@ -211,9 +251,21 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       </div>
       <div id="plist" class="plist"></div>
       <div class="sync" id="sync"></div>
+      <div id="log-box">
+        <h2 class="logh"><span>Histórico</span><span id="log-pend" class="lgp" hidden></span></h2>
+        <div id="log-sub" class="logsub"></div>
+        <div id="log" class="log"></div>
+      </div>
     </aside>
   </div>
 </main>
+
+<datalist id="cond-presets">
+  <option value="Atordoado"></option><option value="Sangrando"></option><option value="Queimando"></option>
+  <option value="Envenenado"></option><option value="Caído"></option><option value="Imobilizado"></option>
+  <option value="Cego"></option><option value="Amedrontado"></option><option value="Vantagem"></option>
+  <option value="Desvantagem"></option><option value="Despertado"></option>
+</datalist>
 
 <dialog id="dlg" aria-labelledby="dlg-t">
   <div class="dlg">
@@ -228,7 +280,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="common.js?v=5"></script>
+<script src="common.js?v=6"></script>
 <script>
 (function(){
   var N = 20, OLDKEY = "wanted-warriors-combate", ZKEY = "wanted-warriors-combate-zoom", SEEN = "wanted-warriors-combate-visto";
@@ -248,20 +300,48 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   var sb = window.sb;
 
   /* ---- Estado ----
-     C.parts: [{id, ini, x, y}]  ·  C.info: {id: {nome, owner, thumb, hp, hpm, est, estm}}
+     C.parts: [{id, ini, x, y, cond}]  ·  C.info: {id: {nome, owner, thumb, hp, hpm, est, estm}}
+     cond: condições da peça [{id, n: nome, t: turnos restantes ou null (sem prazo)}]
      Fica no Supabase (tabela combate). O mestre grava; o jogador só move a própria peça. */
   function blank(){ return {round:1, turn:null, parts:[], info:{}}; }
+  function condsOf(a){
+    return (Array.isArray(a) ? a : []).filter(function(c){ return c && c.n; }).slice(0, 12).map(function(c){
+      var t = num(c.t);
+      return {id: String(c.id || Math.random().toString(36).slice(2, 9)), n: String(c.n).slice(0, 40), t: t === null ? null : Math.max(1, t)};
+    });
+  }
   function normalize(e){
     e = e || {};
     var c = {round: Math.max(1, num(e.round) || 1), turn: e.turn || null, info: (e.info && typeof e.info === "object") ? e.info : {}, parts: []};
     (Array.isArray(e.parts) ? e.parts : []).forEach(function(p){
-      if(p && p.id){ c.parts.push({id: String(p.id), ini: p.ini === null || p.ini === undefined ? null : num(p.ini), x: num(p.x) || 0, y: num(p.y) || 0}); }
+      if(p && p.id){ c.parts.push({id: String(p.id), ini: p.ini === null || p.ini === undefined ? null : num(p.ini), x: num(p.x) || 0, y: num(p.y) || 0, cond: condsOf(p.cond)}); }
     });
     return c;
   }
+  /* Condições: perdem 1 turno quando termina a vez de quem as tem; somem ao chegar a 0.
+     (A mesma regra está no bot do Discord, para o botão "Próximo turno" de lá.) */
+  function tickCond(p){
+    var gone = [];
+    if(!p){ return gone; }
+    p.cond = condsOf(p.cond).filter(function(c){
+      if(c.t === null){ return true; }
+      c.t -= 1;
+      if(c.t <= 0){ gone.push(c.n); return false; }
+      return true;
+    });
+    return gone;
+  }
+  function condTxt(c){ return c.n + (c.t === null ? "" : " (" + c.t + (c.t === 1 ? " turno" : " turnos") + ")"); }
+  /* Histórico: registra no combate atual (ou "em preparo", sem combate ativo) */
+  function log(tipo, texto, dados, estado){
+    if(!window.WW_LOG){ return Promise.resolve(null); }
+    return window.WW_LOG.add(ROW.iniciado_em, tipo, texto, dados, estado).then(function(r){ logSoon(); return r; }, function(e){
+      say("Não foi possível registrar no histórico: " + (e && e.message || e), "err"); return null;
+    });
+  }
   var C = blank(), ROW = {ativo:false, iniciado_em:null}, me = null, sel = null;
   var F = {}, all = [];                 // só o mestre: dados completos das fichas
-  var pend = {}, pendT = {}, busy = {}; // gravações de Vida/EST pendentes
+  var busy = {};                        // gravações de Vida/EST em andamento, por ficha
   var saveT = null, saving = false, saveAgain = false, lastSent = "", movedLocal = {};
 
   function info(id){ return C.info[id] || {nome:"Personagem"}; }
@@ -307,48 +387,62 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   function part(id){ return C.parts.filter(function(p){ return p.id === id; })[0] || null; }
   function step(dir){
     var o = order(); if(!o.length){ return; }
-    var i = o.findIndex(function(p){ return p.id === C.turn; });
+    var i = o.findIndex(function(p){ return p.id === C.turn; }), prev = C.turn, gone = [];
     if(i < 0){ C.turn = o[0].id; }
     else {
+      if(dir > 0){ gone = tickCond(part(prev)); }   // voltar o turno não devolve condições
       var j = i + dir;
       if(j >= o.length){ j = 0; C.round++; }
       if(j < 0){ if(C.round > 1){ j = o.length - 1; C.round--; } else { j = 0; } }
       C.turn = o[j].id;
     }
     sel = C.turn; persist(); render();
+    if(ROW.ativo && C.turn !== prev){
+      log("turno", (dir < 0 ? "◀ Turno voltou · " : "") + "Rodada " + C.round + " · vez de " + (info(C.turn).nome || "Personagem"), {round: C.round, turn: C.turn});
+      if(gone.length){ log("condicao", "⌛ " + (info(prev).nome || "Personagem") + ": acabou " + gone.join(", "), {ficha: prev, fim: gone}); }
+    }
   }
   $("next").addEventListener("click", function(){ step(1); });
   $("prev").addEventListener("click", function(){ step(-1); });
 
-  /* ---- Vida / Estamina: o mestre grava na ficha do jogador ---- */
-  function flush(id){
-    clearTimeout(pendT[id]);
-    var ch = pend[id]; if(!ch){ return; }
-    delete pend[id]; busy[id] = true;
-    // lê a ficha atual e troca só hp/est, para não apagar o resto
-    sb.from("fichas").select("data").eq("id", id).single().then(function(r){
-      if(r.error){ throw r.error; }
-      var d = r.data.data || {};
-      Object.keys(ch).forEach(function(k){ d[k] = ch[k]; });
-      return sb.from("fichas").update({data: d}).eq("id", id);
-    }).then(function(r){
-      if(r && r.error){ throw r.error; }
-      say("Salvo na ficha de " + info(id).nome + " ✓", "ok");
-    }).catch(function(e){
-      say("Erro ao salvar na ficha: " + (e && e.message || e), "err");
-    }).then(function(){ busy[id] = false; });
+  /* ---- Vida / Estamina: o mestre grava na ficha do jogador ----
+     Grava com WW_FICHA.patch (common.js): troca só hp/est e nunca apaga o que o jogador
+     salvou no mesmo instante. A ficha aberta do jogador recebe o novo valor ao vivo. */
+  var NOME_K = {hp: "Vida", est: "EST"}, ICO_K = {hp: "❤️", est: "⚡"};
+  function changeStat(id, key, delta){
+    var res = null;
+    busy[id] = (busy[id] || 0) + 1;
+    return window.WW_FICHA.patch(id, function(d){
+      var mx = num(key === "hp" ? d.hpm : d.estm), cur = num(d[key]) || 0, v = Math.max(0, cur + delta);
+      if(mx){ v = Math.min(mx, v); }
+      res = {antes: cur, depois: v};
+      if(v === cur){ return false; }
+      d[key] = v;
+    }).then(function(){
+      busy[id]--;
+      var f = F[id]; if(f){ f[key] = res.depois; syncInfo(id); persist(); render(); }
+      return res;
+    }, function(e){ busy[id]--; throw e; });
   }
   function adj(id, key, delta){
     var f = F[id]; if(!f){ return; }
     var max = key === "hp" ? f.hpm : f.estm, cur = f[key] || 0;
     var v = Math.max(0, cur + delta); if(max){ v = Math.min(max, v); }
     if(v === cur){ return; }
-    f[key] = v; syncInfo(id);
-    pend[id] = pend[id] || {}; pend[id][key] = v;
-    clearTimeout(pendT[id]); pendT[id] = setTimeout(function(){ flush(id); }, 600);
-    persist(); render();
+    f[key] = v; syncInfo(id); persist(); render(true);   // mostra já; o valor final vem do banco
+    var nome = info(id).nome || "Personagem";
+    changeStat(id, key, delta).then(function(r){
+      if(r.antes === r.depois){ say("Nada mudou na ficha de " + nome + ".", "ok"); return; }
+      var dl = r.depois - r.antes;
+      say("Salvo na ficha de " + nome + " ✓", "ok");
+      log(key === "hp" ? "vida" : "est", ICO_K[key] + " " + nome + ": " + (dl < 0 ? "−" : "+") + Math.abs(dl) + " " + NOME_K[key] + " (" + r.antes + " → " + r.depois + ")",
+        {ficha: id, campo: key, delta: dl, antes: r.antes, depois: r.depois}, "aplicado");
+    }).catch(function(e){
+      say("Erro ao salvar na ficha: " + (e && e.message || e), "err");
+      refreshStats();
+    });
   }
-  window.addEventListener("pagehide", function(){ Object.keys(pend).forEach(flush); if(saveT){ saveNow(); } });
+  window.addEventListener("pagehide", function(){ if(saveT){ saveNow(); } });
 
   /* ---- Miniaturas das imagens (leves, para caber no combate compartilhado) ---- */
   var thumbOf = {};
@@ -367,6 +461,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         } catch(e){ ok(""); }
       };
       im.onerror = function(){ ok(""); };
+      if(!/^data:/.test(src)){ im.crossOrigin = "anonymous"; }   // retrato no Storage: precisa disso para virar miniatura
       im.src = src;
     });
   }
@@ -566,11 +661,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var k = chaveVez(), id = C.turn;
     if(!k || k === zerado || !me || !(me.master || info(id).owner === me.id)){ return; }
     zerado = k;
-    zerP = loadData(id).then(function(d){
+    zerP = window.WW_FICHA.patch(id, function(d){
       d.S = d.S || {};
       d.S.act = (d.S.act && typeof d.S.act === "object" && !Array.isArray(d.S.act)) ? d.S.act : {};
-      if(!window.WW_TURNO.zerar(d.S.act, k)){ return; }
-      return sb.from("fichas").update({data: d}).eq("id", id).then(function(r){ if(r.error){ throw r.error; } });
+      if(!window.WW_TURNO.zerar(d.S.act, k)){ return false; }
     }).catch(function(e){ if(zerado === k){ zerado = ""; } say("Não foi possível zerar as ações do turno: " + (e && e.message || e), "err"); });
   }
   function startAim(p, ev){
@@ -616,7 +710,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     closeMenu(true);
     var who = info(a.p.id).nome || "Personagem", tp = pieceAt(a.to), alvo = tp ? (info(tp.id).nome || "Personagem") : "casa " + (a.to.x + 1) + "," + (a.to.y + 1);
     var d = dist(a.p, a.to);
-    a.alvo = alvo; a.dist = d;
+    a.alvo = alvo; a.dist = d; a.tid = tp ? tp.id : null;
     menuEl = el("div", "amenu"); menuEl.setAttribute("role", "dialog"); menuEl.setAttribute("aria-label", "Escolher ataque");
     var hd = el("header", "", who + " → " + alvo);
     hd.appendChild(el("small", "", d + (d === 1 ? " casa" : " casas") + (me.master ? "" : C.turn === a.p.id ? " · seu turno" : " · fora do seu turno: só ações livres")));
@@ -661,31 +755,33 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   }
   function useItem(a, it, kind, body){
     body.querySelectorAll("button").forEach(function(b){ b.disabled = true; });
-    var pid = a.p.id, nome = info(pid).nome || "Personagem";
-    // lê de novo na hora de gastar, para não desfazer algo salvo na ficha nesse meio-tempo
-    zerP.catch(function(){}).then(function(){ return loadData(pid); }).then(function(d){   // espera o zerar do turno terminar
-      var S = d.S || {}, list = kind === "tec" ? S.tecnicas : S.ataques;
-      var cur = it === FREE ? FREE : (Array.isArray(list) ? list : []).filter(function(x){ return x.id === it.id; })[0];
-      if(!cur){ throw new Error("esse item não existe mais na ficha."); }
-      S.act = (S.act && typeof S.act === "object" && !Array.isArray(S.act)) ? S.act : {};
-      if(C.turn === pid && window.WW_TURNO){ window.WW_TURNO.zerar(S.act, chaveVez()); d.S = S; }   // turno novo ainda não zerado
-      var why = whyNot(d, a.p, cur, kind); if(why){ throw new Error(why + "."); }
-      var ac = actOf(cur), gasto = [];
-      if(ac !== "livre"){
-        var k = ac === "padrao" ? "pad" : "mov", mx = parseInt(S.act[k + "Max"], 10); mx = isNaN(mx) ? 1 : mx;
-        var us = parseInt(S.act[k + "Used"], 10); us = isNaN(us) ? 0 : us;
-        S.act[k + "Max"] = mx; S.act[k + "Used"] = Math.min(mx, us + 1);
-      }
-      gasto.push(ACTN[ac]);
-      var e = kind === "tec" ? costEst(cur.c) : null;
-      if(e){ d.est = String(Math.max(0, (num(d.est) || 0) - e)); gasto.push(e + " EST"); }
-      var x = kind === "tec" ? costUses(cur.c) : null;
-      if(x !== null){ d.uses = d.uses || {}; d.uses[cur.id] = Math.max(0, (d.uses[cur.id] || 0) - 1); gasto.push("1 uso"); }
-      d.S = S;
-      return sb.from("fichas").update({data: d}).eq("id", pid).then(function(r){
-        if(r.error){ throw r.error; }
-        return {d:d, cur:cur, gasto:gasto};
+    var pid = a.p.id, nome = info(pid).nome || "Personagem", g = null;
+    // grava com WW_FICHA.patch: lê na hora de gastar e só grava se ninguém mudou a ficha no meio-tempo
+    zerP.catch(function(){}).then(function(){   // espera o zerar do turno terminar
+      return window.WW_FICHA.patch(pid, function(d){
+        var S = d.S || {}, list = kind === "tec" ? S.tecnicas : S.ataques;
+        var cur = it === FREE ? FREE : (Array.isArray(list) ? list : []).filter(function(x){ return x.id === it.id; })[0];
+        if(!cur){ throw new Error("esse item não existe mais na ficha."); }
+        S.act = (S.act && typeof S.act === "object" && !Array.isArray(S.act)) ? S.act : {};
+        if(C.turn === pid && window.WW_TURNO){ window.WW_TURNO.zerar(S.act, chaveVez()); }   // turno novo ainda não zerado
+        d.S = S;
+        var why = whyNot(d, a.p, cur, kind); if(why){ throw new Error(why + "."); }
+        var ac = actOf(cur), gasto = [];
+        if(ac !== "livre"){
+          var k = ac === "padrao" ? "pad" : "mov", mx = parseInt(S.act[k + "Max"], 10); mx = isNaN(mx) ? 1 : mx;
+          var us = parseInt(S.act[k + "Used"], 10); us = isNaN(us) ? 0 : us;
+          S.act[k + "Max"] = mx; S.act[k + "Used"] = Math.min(mx, us + 1);
+        }
+        gasto.push(ACTN[ac]);
+        var e = kind === "tec" ? costEst(cur.c) : null;
+        if(e){ d.est = String(Math.max(0, (num(d.est) || 0) - e)); gasto.push(e + " EST"); }
+        var x = kind === "tec" ? costUses(cur.c) : null;
+        if(x !== null){ d.uses = d.uses || {}; d.uses[cur.id] = Math.max(0, (d.uses[cur.id] || 0) - 1); gasto.push("1 uso"); }
+        g = {cur: cur, gasto: gasto};
       });
+    }).then(function(res){
+      g.d = res.data;
+      return g;
     }).then(function(g){
       var t = kind === "tec" ? "TC" : (g.cur.t || "CC"), m = modOf(g.d, t), r = die(20), tot = r + m;
       var rotulo = kind === "tec" ? "Técnica" : g.cur === FREE ? "Freestyle" : t;
@@ -700,23 +796,19 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       res.lastChild.style.cssText = "display:block;color:var(--muted);font-size:.82rem;margin-top:4px";
       var dc = el("small", "", ""); dc.style.cssText = "display:block;color:var(--muted);font-size:.82rem"; res.appendChild(dc);
       body.appendChild(res);
+      body.appendChild(damageBox(a, g, kind, r === 20));
       var ft = el("footer"); ft.appendChild(el("span", "sp"));
       var ok = el("button", "mini", "Fechar"); ok.type = "button"; ok.addEventListener("click", closeMenu); ft.appendChild(ok);
-      body.appendChild(ft); ok.focus({preventScroll:true});
+      body.appendChild(ft); (body.querySelector(".dmg button") || ok).focus({preventScroll:true});
       say("🎯 " + nome + " → " + a.alvo + ": " + (g.cur.n || "Ataque") + " = " + tot + (r === 20 ? " (crítico!)" : r === 1 ? " (falha crítica)" : ""), r === 1 ? "err" : "ok");
       if(mira){ mira = false; $("mira").setAttribute("aria-pressed", "false"); }
       if(me.master && F[pid]){ F[pid].est = num(g.d.est); syncInfo(pid); persist(); render(); }
+      log("ataque", "🎯 " + nome + " → " + a.alvo + " (" + a.dist + (a.dist === 1 ? " casa" : " casas") + "): " + titulo + " · d20 [" + r + "] " + fmtMod(m) + " = " + tot +
+        (r === 20 ? " · crítico!" : r === 1 ? " · falha crítica" : "") + " · gastou " + g.gasto.join(", "),
+        {de: pid, alvo: a.tid, d20: r, total: tot, item: g.cur.n || ""});
       // Discord: mesmo canal das rolagens da ficha (respeita a opção "Enviar rolagens" deste navegador)
-      var off = false; try { off = localStorage.getItem("wanted-warriors-discord-rolagens") === "0"; } catch(e){}
-      if(window.WW_DISCORD && !off){
-        window.WW_DISCORD.canais().then(function(cf){
-          if(!cf || !cf.canal_rolagens){ return; }
-          dc.textContent = "Enviando ao Discord…";
-          var txt = "🎯 **" + nome + "** → **" + a.alvo + "** (" + a.dist + (a.dist === 1 ? " casa" : " casas") + ") — " + titulo + ": d20 [" + r + "] " + fmtMod(m) + " = **" + tot + "**" +
-            (r === 20 ? "\n✨ Crítico! Acerto garantido e dano dobrado" : r === 1 ? "\n💀 Falha crítica..." : "") + "\n-# Gastou: " + g.gasto.join(" · ");
-          return window.WW_DISCORD.enviar("rolagem", {ficha: pid, texto: txt}).then(function(){ dc.textContent = "Enviado ao Discord ✓"; });
-        }).catch(function(e){ dc.textContent = "Falha ao enviar ao Discord: " + e.message; });
-      }
+      dcRoll(pid, "🎯 **" + nome + "** → **" + a.alvo + "** (" + a.dist + (a.dist === 1 ? " casa" : " casas") + ") — " + titulo + ": d20 [" + r + "] " + fmtMod(m) + " = **" + tot + "**" +
+        (r === 20 ? "\n✨ Crítico! Acerto garantido e dano dobrado" : r === 1 ? "\n💀 Falha crítica..." : "") + "\n-# Gastou: " + g.gasto.join(" · "), dc);
     }).catch(function(e){
       body.textContent = "";
       body.appendChild(el("p", "empty", "Não foi possível usar: " + (e && e.message || e)));
@@ -726,6 +818,215 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     });
   }
 
+  /* Rolagem para o canal de rolagens do Discord (respeita a opção "Enviar rolagens" deste navegador) */
+  function dcRoll(pid, txt, dcEl){
+    var off = false; try { off = localStorage.getItem("wanted-warriors-discord-rolagens") === "0"; } catch(e){}
+    if(!window.WW_DISCORD || off){ return; }
+    window.WW_DISCORD.canais().then(function(cf){
+      if(!cf || !cf.canal_rolagens){ return; }
+      if(dcEl){ dcEl.textContent = "Enviando ao Discord…"; }
+      return window.WW_DISCORD.enviar("rolagem", {ficha: pid, texto: txt.slice(0, 1900)}).then(function(){ if(dcEl){ dcEl.textContent = "Enviado ao Discord ✓"; } });
+    }).catch(function(e){ if(dcEl){ dcEl.textContent = "Falha ao enviar ao Discord: " + e.message; } });
+  }
+
+  /* =====================================================================
+     Dano pelo tabuleiro: depois do ataque, rola o dano do item (ou usa um valor digitado).
+     Vira um pedido no histórico; o mestre confirma e o dano sai da Vida do alvo.
+     ===================================================================== */
+  /* Mesmo formato da ficha (sheet.js → parseDmg): "2d6+3", "d8", "1d10 − 2" */
+  function parseDmg(txt){
+    var m = /(?:^|[^A-Za-zÀ-ÿ\d])(\d*)\s*d\s*(\d+)(?!\d)\s*(?:([+\-−])\s*(\d+))?/i.exec(txt || "");
+    if(!m){ return null; }
+    var n = m[1] === "" ? 1 : +m[1], sd = +m[2], flat = m[4] ? (m[3] === "+" ? +m[4] : -m[4]) : 0;
+    if(n < 1 || n > 100 || sd < 2){ return null; }
+    return {n:n, sides:sd, flat:flat};
+  }
+  function dmgOf(cur, kind){
+    if(cur === FREE){ return null; }
+    return kind === "tec" ? parseDmg(cur.d) : (parseDmg(cur.d) || parseDmg(cur.dm));
+  }
+  function damageBox(a, g, kind, crit){
+    var box = el("div", "dmg"), p = dmgOf(g.cur, kind), pid = a.p.id, nome = info(pid).nome || "Personagem";
+    var item = g.cur === FREE ? "Freestyle" : (g.cur.n || "Ataque");
+    box.appendChild(el("div", "tt", a.tid ? "Dano em " + a.alvo : "Dano (casa vazia: nada será aplicado)"));
+    var out = el("div", "out"), note = el("div", "note"); out.hidden = true; note.hidden = true;
+    if(p){
+      var fmt = p.n + "d" + p.sides + (p.flat ? fmtMod(p.flat) : "");
+      var bt = el("button", "gd", "⚔ Rolar dano " + fmt + (crit ? " ×2 (crítico)" : "")); bt.type = "button";
+      bt.addEventListener("click", function(){
+        var nd = crit ? p.n * 2 : p.n, rolls = [], sum = 0;
+        for(var i = 0; i < nd; i++){ var x = die(p.sides); rolls.push(x); sum += x; }
+        done(Math.max(0, sum + p.flat), nd + "d" + p.sides + " [" + rolls.join(", ") + "]" + (p.flat ? " " + fmtMod(p.flat) : "") + (crit ? " (crítico)" : ""));
+      });
+      box.appendChild(bt);
+    }
+    var inp = el("input"); inp.type = "number"; inp.min = "0"; inp.inputMode = "numeric"; inp.placeholder = "valor";
+    inp.setAttribute("aria-label", "Valor do dano");
+    var bm = el("button", "mini", p ? "Outro valor" : "Usar valor"); bm.type = "button";
+    function manual(){ var v = num(inp.value); if(v === null || v < 0){ inp.focus(); return; } done(v, "valor informado"); }
+    bm.addEventListener("click", manual);
+    inp.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); manual(); } });
+    box.appendChild(inp); box.appendChild(bm); box.appendChild(out); box.appendChild(note);
+    function sayNote(t, c){ note.hidden = false; note.textContent = t; note.className = "note" + (c ? " " + c : ""); }
+    function done(tot, det){
+      box.querySelectorAll("button,input").forEach(function(x){ x.disabled = true; });
+      out.hidden = false; out.textContent = "";
+      out.appendChild(document.createTextNode("Dano: " + det + " = ")); out.appendChild(el("b", "", String(tot)));
+      dcRoll(pid, "⚔️ **" + nome + "** → **" + a.alvo + "** — " + item + ": dano " + det + " = **" + tot + "**", null);
+      var texto = "⚔️ " + nome + " → " + a.alvo + ": " + item + " · dano " + det + " = " + tot;
+      if(!a.tid){
+        log("dano", texto + " (casa vazia)", {de: pid, valor: tot});
+        sayNote("Rolado. Não há peça nessa casa, então nada foi aplicado.");
+        return;
+      }
+      var dados = {ficha: a.tid, alvo_nome: a.alvo, campo: "hp", valor: tot, de: pid};
+      if(tot <= 0){ log("dano", texto, dados); sayNote("Dano 0: nada a aplicar."); return; }
+      sayNote(me.master ? "Registrando…" : "Enviando o pedido ao mestre…");
+      log("dano", texto, dados, "pendente").then(function(row){
+        if(!row){
+          if(!window.WW_LOG.off){ sayNote("Não foi possível registrar o dano. Tente de novo pelo controlador.", "err"); return; }
+          // histórico não ativado (fase3.sql): o mestre aplica direto; o jogador avisa o mestre
+          if(!me.master){ sayNote("Avise o mestre: " + tot + " de dano em " + a.alvo + ". (O histórico do combate ainda não foi ativado no Supabase.)", "err"); return; }
+          return confirmBox(function(){ return changeStat(a.tid, "hp", -tot); });
+        }
+        if(!me.master){ sayNote("Pedido enviado ao mestre ✓ Ele confirma no histórico do combate.", "ok"); return; }
+        confirmBox(function(){ return applyPending({id: row.id, dados: dados}); });
+      });
+      function confirmBox(go){
+        sayNote("Confirme para tirar da Vida de " + a.alvo + ":");
+        var ap = el("button", "pri", "Aplicar " + tot + " de dano"), lt = el("button", "mini", "Depois");
+        ap.type = "button"; lt.type = "button";
+        lt.title = "O pedido fica no histórico para aplicar depois";
+        ap.addEventListener("click", function(){
+          ap.disabled = lt.disabled = true;
+          go().then(function(r){ sayNote("Aplicado ✓ Vida de " + a.alvo + ": " + r.antes + " → " + r.depois, "ok"); },
+            function(e){ ap.disabled = lt.disabled = false; sayNote("Não foi possível aplicar: " + (e && e.message || e), "err"); });
+        });
+        lt.addEventListener("click", function(){ closeMenu(); });
+        box.appendChild(ap); box.appendChild(lt); ap.focus({preventScroll:true});
+      }
+    }
+    return box;
+  }
+
+  /* ---- Pedidos de dano e desfazer (só o mestre) ----
+     Primeiro "reserva" o registro (muda o estado só se ainda estiver como esperado),
+     depois mexe na ficha. Assim dois cliques, ou duas abas, nunca aplicam o mesmo dano duas vezes. */
+  function claimLog(id, de, para){
+    return sb.from("combate_log").update({estado: para}).eq("id", id).eq("estado", de).select("id").then(function(r){
+      if(r.error){ throw r.error; }
+      if(!r.data || !r.data.length){ throw new Error("esse registro já foi resolvido por outra pessoa."); }
+    });
+  }
+  function applyPending(e){
+    var d = e.dados || {}, v = Math.abs(num(d.valor) || 0), campo = d.campo === "est" ? "est" : "hp";
+    if(!d.ficha || !v){ return Promise.reject(new Error("pedido sem alvo ou sem valor.")); }
+    return claimLog(e.id, "pendente", "aplicado").then(function(){
+      return changeStat(d.ficha, campo, -v).then(function(res){
+        var nd = {}; Object.keys(d).forEach(function(k){ nd[k] = d[k]; });
+        nd.antes = res.antes; nd.depois = res.depois; nd.delta = res.depois - res.antes;
+        return sb.from("combate_log").update({dados: nd}).eq("id", e.id).then(function(){ logSoon(); return res; });
+      }, function(err){
+        return sb.from("combate_log").update({estado: "pendente"}).eq("id", e.id).then(function(){ logSoon(); throw err; });
+      });
+    });
+  }
+  function refusePending(e){
+    return claimLog(e.id, "pendente", "recusado").then(logSoon);
+  }
+  function undoEntry(e){
+    var d = e.dados || {}, dl = num(d.delta), campo = d.campo === "est" ? "est" : "hp";
+    if(!d.ficha || !dl){ return Promise.reject(new Error("nada para desfazer.")); }
+    return claimLog(e.id, "aplicado", "desfeito").then(function(){
+      return changeStat(d.ficha, campo, -dl).then(function(res){
+        var quem = d.alvo_nome || info(d.ficha).nome || "Personagem", dd = res.depois - res.antes;
+        log(campo === "hp" ? "vida" : "est", "↩️ Desfeito: " + e.texto + " · " + quem + ": " + NOME_K[campo] + " " + res.antes + " → " + res.depois,
+          {ficha: d.ficha, campo: campo, delta: dd, antes: res.antes, depois: res.depois, desfaz: e.id}, "aplicado");
+        return res;
+      }, function(err){
+        return sb.from("combate_log").update({estado: "aplicado"}).eq("id", e.id).then(function(){ logSoon(); throw err; });
+      });
+    });
+  }
+
+  /* ---- Histórico na tela ---- */
+  var LOG = [], logT = null, logLoaded = false, pendSeen = {}, logBusy = false;
+  function logSoon(){ clearTimeout(logT); logT = setTimeout(loadLog, 250); }
+  function hhmm(s){
+    var d = new Date(s); if(isNaN(d)){ return ""; }
+    return (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+  }
+  function loadLog(){
+    if(!me || !window.WW_LOG){ return; }
+    if(window.WW_LOG.off){ $("log-box").hidden = true; return; }
+    if(logBusy){ logSoon(); return; }
+    logBusy = true;
+    var qy = sb.from("combate_log").select("id,combate_inicio,criado_em,autor,autor_nome,tipo,texto,dados,estado").order("id", {ascending: false}).limit(80);
+    if(ROW.ativo && ROW.iniciado_em){ qy = qy.eq("combate_inicio", ROW.iniciado_em); }
+    qy.then(function(r){
+      logBusy = false;
+      if(r.error){ if(window.WW_LOG.semTabela(r.error)){ window.WW_LOG.off = true; $("log-box").hidden = true; } return; }
+      var rows = r.data || [];
+      if(me.master && logLoaded){
+        rows.forEach(function(e){
+          if(e.estado === "pendente" && !pendSeen[e.id] && e.autor !== me.id){ say("📨 Pedido de dano: " + e.texto + ". Confirme no histórico.", "ok"); }
+        });
+      }
+      rows.forEach(function(e){ if(e.estado === "pendente"){ pendSeen[e.id] = true; } });
+      logLoaded = true;
+      if(JSON.stringify(rows) !== JSON.stringify(LOG)){ LOG = rows; renderLog(); }
+    }, function(){ logBusy = false; });
+  }
+  function logBtn(txt, cls, fn, e){
+    var b = el("button", cls, txt); b.type = "button";
+    b.addEventListener("click", function(){
+      b.parentNode.querySelectorAll("button").forEach(function(x){ x.disabled = true; });
+      fn(e).then(function(){ logSoon(); }, function(err){ say("Não foi possível: " + (err && err.message || err), "err"); logSoon(); renderLog(); });
+    });
+    return b;
+  }
+  function renderLog(){
+    var box = $("log"), top = box.scrollTop; box.textContent = "";
+    var np = LOG.filter(function(e){ return e.estado === "pendente"; }).length;
+    $("log-pend").hidden = !np; $("log-pend").textContent = np + (np === 1 ? " pedido" : " pedidos");
+    $("log-sub").textContent = (ROW.ativo ? "Combate atual" : "Últimos registros") + " · mais recentes primeiro";
+    if(!LOG.length){ box.appendChild(el("p", "empty", "Nada registrado ainda.")); return; }
+    LOG.forEach(function(e){
+      var d = el("div", "le t-" + e.tipo + (e.estado ? " s-" + e.estado : "")), dd = e.dados || {};
+      var lt = el("div", "lt"); lt.appendChild(document.createTextNode(hhmm(e.criado_em) + " · ")); lt.appendChild(el("b", "", e.autor_nome || (e.autor ? "—" : "Discord")));
+      d.appendChild(lt); d.appendChild(el("div", "lx", e.texto));
+      var la = el("div", "la");
+      if(e.estado === "pendente"){
+        la.appendChild(el("span", "tag wait", "aguardando o mestre"));
+        if(me.master){
+          la.appendChild(logBtn("Aplicar " + (num(dd.valor) || 0) + (dd.alvo_nome ? " em " + dd.alvo_nome : ""), "pri", applyPending, e));
+          la.appendChild(logBtn("Recusar", "mini", refusePending, e));
+        }
+      } else if(e.estado === "aplicado"){
+        la.appendChild(el("span", "tag ok", dd.antes !== undefined && dd.depois !== undefined ? "aplicado: " + dd.antes + " → " + dd.depois : "aplicado"));
+        if(me.master && num(dd.delta)){ la.appendChild(logBtn("Desfazer", "mini", undoEntry, e)); }
+      } else if(e.estado === "recusado"){ la.appendChild(el("span", "tag no", "recusado")); }
+      else if(e.estado === "desfeito"){ la.appendChild(el("span", "tag no", "desfeito")); }
+      if(la.childNodes.length){ d.appendChild(la); }
+      box.appendChild(d);
+    });
+    box.scrollTop = top;
+  }
+
+  /* ---- Condições (só o mestre põe e tira) ---- */
+  function addCond(p, n, t){
+    p.cond = condsOf(p.cond);
+    if(p.cond.length >= 12){ say("Máximo de 12 condições por peça.", "err"); return; }
+    var c = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n: n.slice(0, 40), t: t};
+    p.cond.push(c); persist(); render(true);
+    log("condicao", "🌀 " + (info(p.id).nome || "Personagem") + ": + " + condTxt(c), {ficha: p.id, cond: c.n, t: t});
+  }
+  function removeCond(p, cid){
+    var c = condsOf(p.cond).filter(function(x){ return x.id === cid; })[0]; if(!c){ return; }
+    p.cond = condsOf(p.cond).filter(function(x){ return x.id !== cid; }); persist(); render(true);
+    log("condicao", "✖ " + (info(p.id).nome || "Personagem") + ": − " + c.n, {ficha: p.id, cond: c.n, fim: true});
+  }
+
   function mkPic(i, cls){
     var a = el("span", cls);
     if(i.thumb){ var im = el("img"); im.src = i.thumb; im.alt = ""; im.draggable = false; a.appendChild(im); }
@@ -733,11 +1034,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     return a;
   }
   function mkToken(p){
-    var i = info(p.id), mv = canMove(p), t = mkPic(i, "tok");
+    var i = info(p.id), mv = canMove(p), t = mkPic(i, "tok"), cs = condsOf(p.cond);
+    var ctx = cs.length ? " — " + cs.map(condTxt).join(", ") : "";
+    if(cs.length){ t.appendChild(el("span", "cb", String(cs.length))); }
     t.setAttribute("data-id", p.id);
     t.tabIndex = 0; t.setAttribute("role", "button");
-    t.setAttribute("aria-label", (i.nome || "Ficha") + ", coluna " + (p.x + 1) + ", linha " + (p.y + 1) + (mv ? ". Use as setas para mover." : ""));
-    t.title = i.nome || "";
+    t.setAttribute("aria-label", (i.nome || "Ficha") + ctx + ", coluna " + (p.x + 1) + ", linha " + (p.y + 1) + (mv ? ". Use as setas para mover." : ""));
+    t.title = (i.nome || "") + ctx;
     t.style.left = "calc(var(--cell) * " + p.x + ")"; t.style.top = "calc(var(--cell) * " + p.y + ")";
     t.classList.toggle("mv", mv);
     t.classList.toggle("mine", !me.master && i.owner === me.id);
@@ -804,6 +1107,22 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     nums.appendChild(hv); nums.appendChild(ev);
     if(i.desl){ var dv = el("span"); dv.appendChild(document.createTextNode("Desl ")); dv.appendChild(el("b", "", String(i.desl))); nums.appendChild(dv); }
     who.appendChild(nm); who.appendChild(nums);
+    var cs = condsOf(p.cond);
+    if(cs.length){
+      var cw = el("div", "conds");
+      cs.forEach(function(c){
+        var ch = el("span", "cnd", c.n);
+        if(c.t !== null){ ch.appendChild(el("small", "", String(c.t))); ch.title = c.t + (c.t === 1 ? " turno restante" : " turnos restantes"); }
+        else { ch.title = "sem prazo"; }
+        if(me.master && p.id === sel){
+          var x = el("button", "", "✕"); x.type = "button"; x.setAttribute("aria-label", "Tirar " + c.n);
+          x.addEventListener("click", function(ev){ ev.stopPropagation(); removeCond(p, c.id); });
+          ch.appendChild(x);
+        }
+        cw.appendChild(ch);
+      });
+      who.appendChild(cw);
+    }
     var iw = el("div"), ini = el("input", "ini");
     ini.type = "number"; ini.inputMode = "numeric"; ini.value = p.ini === null ? "" : p.ini; ini.placeholder = "—";
     ini.setAttribute("aria-label", "Iniciativa de " + (i.nome || "personagem"));
@@ -833,6 +1152,15 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
           inp.addEventListener("keydown", function(e){ if(e.key === "Enter"){ go(-1); } });
           q.appendChild(lb); q.appendChild(inp); q.appendChild(bm); q.appendChild(bp); ed.appendChild(q);
         });
+        /* condições: nome (lista de sugestões ou livre) e duração em turnos (vazio = sem prazo) */
+        var ca = el("div", "cadd"), cn = el("input"), cdur = el("input"), cb2 = el("button", "mini", "+ Condição");
+        cn.type = "text"; cn.maxLength = 40; cn.placeholder = "Condição (ex.: Atordoado)"; cn.setAttribute("list", "cond-presets"); cn.setAttribute("aria-label", "Nome da condição");
+        cdur.type = "number"; cdur.min = "1"; cdur.max = "99"; cdur.inputMode = "numeric"; cdur.placeholder = "turnos"; cdur.title = "Turnos (vazio = sem prazo)"; cdur.setAttribute("aria-label", "Duração em turnos (vazio = sem prazo)");
+        cdur.style.width = "8ch"; cb2.type = "button";
+        function addC(){ var n = cn.value.trim(); if(!n){ cn.focus(); return; } var t = num(cdur.value); addCond(p, n, t && t > 0 ? Math.min(99, t) : null); }
+        cb2.addEventListener("click", addC);
+        [cn, cdur].forEach(function(x){ x.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); addC(); } }); });
+        ca.appendChild(cn); ca.appendChild(cdur); ca.appendChild(cb2); ed.appendChild(ca);
       }
       var lk = el("div", "lnk"), a = el("a", "", "Abrir ficha"); a.href = "ficha.html?id=" + encodeURIComponent(p.id); a.target = "_blank"; a.rel = "noopener";
       lk.appendChild(a);
@@ -873,8 +1201,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     C.parts.forEach(function(p){ board.appendChild(mkToken(p)); });
     drawReach(); drawAim(); zerarVez();
     if(focusId){ var t = board.querySelector('[data-id="' + focusId + '"]'); if(t){ t.focus({preventScroll:true}); } }
-    /* enquanto o mestre digita uma iniciativa, a lista não é redesenhada pela atualização automática */
-    var keepIni = !force && ae && ae.classList && ae.classList.contains("ini");
+    /* enquanto o mestre digita na lista (iniciativa, dano, condição), ela não é redesenhada pela atualização automática */
+    var keepIni = !force && ae && ae.tagName === "INPUT" && ae.closest && !!ae.closest("#plist");
     if(!keepIni){
       var l = $("plist"); l.textContent = "";
       var o = order();
@@ -920,10 +1248,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
           var p = part(rp.id);
           if(p && !movedLocal[p.id]){ p.x = rp.x; p.y = rp.y; }
         });
-        // turno passado pelo botão do Discord
+        // turno passado pelo botão do Discord (o bot também desconta as condições de quem terminou a vez)
         if((re.turn !== (last.turn || null) || re.round !== (last.round || 1)) && !saveT && !saving){
           C.turn = re.turn; C.round = re.round; sel = C.turn;
+          re.parts.forEach(function(rp){ var p = part(rp.id); if(p){ p.cond = rp.cond; } });
           lastSent = JSON.stringify({round:C.round, turn:C.turn, parts:C.parts, info:C.info});
+          logSoon();
         }
         dcSchedule();
       }
@@ -934,6 +1264,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       if(wasActive && !ROW.ativo){ say("O mestre encerrou o combate."); }
       if(ROW.ativo && prevStart !== ROW.iniciado_em){ say("O combate começou!", "ok"); }
     }
+    if(wasActive !== ROW.ativo || prevStart !== ROW.iniciado_em){ logSoon(); }
     render();
   }
   function fetchRow(){
@@ -962,7 +1293,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       o.nome = f.nome || "Sem nome"; o.owner_id = f.owner_id; o.ownerName = (f.profiles && f.profiles.display_name) || "";
       if(f.portrait !== undefined){ o.portrait = f.portrait || ""; }
       o.desl = deslOf(f);
-      if(!pend[f.id] && !busy[f.id]){   // não sobrescreve um valor que o mestre acabou de mudar
+      if(!busy[f.id]){   // não sobrescreve um valor que o mestre acabou de mudar
         o.hp = num(f.hp); o.hpm = num(f.hpm); o.est = num(f.est); o.estm = num(f.estm);
       }
       F[f.id] = o;
@@ -1042,16 +1373,21 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       try { localStorage.setItem(SEEN, when); } catch(e){}   // o mestre não recebe o próprio aviso
       say("Combate iniciado! Os jogadores foram avisados.", "ok");
       render(); dcSchedule(true);
+      log("sistema", "⚔ Combate iniciado com " + C.parts.length + (C.parts.length === 1 ? " personagem" : " personagens") + ": " +
+        order().map(function(p){ return (info(p.id).nome || "Personagem") + (p.ini === null ? "" : " (" + p.ini + ")"); }).join(", "), {});
     });
   });
   $("end").addEventListener("click", function(){
     if(!confirm("Encerrar o combate? O tabuleiro, as iniciativas e a rodada serão limpos. As fichas não mudam.")){ return; }
-    var last = {round: C.round, active: ROW.ativo};
+    var last = {round: C.round, active: ROW.ativo, inicio: ROW.iniciado_em};
     C = blank(); sel = null; movedLocal = {};
     lastSent = JSON.stringify(C);
     sb.from("combate").update({ativo: false, iniciado_em: null, estado: C}).eq("id", 1).then(function(r){
       if(r.error){ say("Erro ao encerrar: " + r.error.message, "err"); return; }
-      if(last.active){ dcFinish(last.round); }
+      if(last.active){
+        dcFinish(last.round);
+        if(window.WW_LOG){ window.WW_LOG.add(last.inicio, "sistema", "🏁 Combate encerrado na rodada " + last.round, {round: last.round}).then(logSoon, function(){}); }
+      }
       ROW.ativo = false; ROW.iniciado_em = null; render(); say("Combate encerrado.");
     });
   });
@@ -1141,6 +1477,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
         if(cur){ g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r + 3, 0, Math.PI * 2); g.stroke(); }
         g.restore();
+        var nc = condsOf(p.cond).length;   // condições: bolinha vermelha com a quantidade
+        if(nc){
+          var br = Math.max(7, CELL * .2), bx = cx + r * .72, by = cy - r * .72;
+          g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fillStyle = "#e2655b"; g.fill();
+          g.lineWidth = 1.5; g.strokeStyle = K.bg; g.stroke();
+          g.fillStyle = "#fff"; g.font = "bold " + Math.round(br * 1.25) + "px sans-serif"; g.fillText(String(nc), bx, by + 1);
+        }
       });
       return new Promise(function(ok){ cv.toBlob(function(b){ ok(b); }, "image/png"); });
     });
@@ -1225,10 +1568,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   }).then(function(){
     if(!me){ return; }
     $("boot").hidden = true; $("main").hidden = false;
-    render();
-    // tempo real: combate (todos) e fichas (mestre)
+    render(); loadLog();
+    // tempo real: combate e histórico (todos) e fichas (mestre)
     try {
-      var ch = sb.channel("combate-" + me.id).on("postgres_changes", {event: "UPDATE", schema: "public", table: "combate"}, function(p){ onRow(p.new); });
+      var ch = sb.channel("combate-" + me.id).on("postgres_changes", {event: "UPDATE", schema: "public", table: "combate"}, function(p){ onRow(p.new); })
+        .on("postgres_changes", {event: "*", schema: "public", table: "combate_log"}, function(){ logSoon(); });
       if(me.master){
         ch = ch.on("postgres_changes", {event: "UPDATE", schema: "public", table: "fichas"}, function(){
           clearTimeout(window.__wwRt); window.__wwRt = setTimeout(refreshStats, 400);
@@ -1237,10 +1581,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       ch.subscribe();
     } catch(e){}
     // reforço caso o tempo real esteja desligado
+    var logTick = 0;
     setInterval(function(){
       if(document.visibilityState !== "visible"){ return; }
       if(me.master){ refreshStats(); fetchRow().then(onRow).catch(function(){}); }
       else { fetchRow().then(onRow).catch(function(){}); }
+      if(++logTick % 2 === 0 || me.master){ loadLog(); }
     }, me.master ? 10000 : 4000);
   }).catch(function(e){
     var m = (e && e.message || String(e));

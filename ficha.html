@@ -526,7 +526,7 @@ body:not(.play) .item.awake .use{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="common.js?v=5"></script>
+<script src="common.js?v=6"></script>
 <script>
 (function(){
   var msg = document.getElementById("boot-msg"), main = document.getElementById("sheet-main");
@@ -536,42 +536,132 @@ body:not(.play) .item.awake .use{display:none}
   if(!id){ location.replace("index.html"); return; }
   sb.auth.getSession().then(function(r){
     if(!r.data.session){ location.replace("index.html"); return null; }
-    return sb.from("fichas").select("id,data,portrait,nome").eq("id", id).maybeSingle();
+    return sb.from("fichas").select("id,data,portrait,nome,updated_at").eq("id", id).maybeSingle();
   }).then(function(r){
     if(!r){ return; }
     if(r.error){ fail("Não foi possível carregar a ficha: " + r.error.message); return; }
     if(!r.data){ fail("Ficha não encontrada ou sem permissão de acesso."); return; }
-    var st = document.getElementById("cloud-st"), timer = null, pending = null, lastErr = false;
+    /* Salvamento seguro:
+       - grava só se a ficha no banco ainda é a que esta página conhece (updated_at igual);
+       - se outra pessoa gravou no meio-tempo (o mestre aplicou dano, o combate gastou uma ação…),
+         lê a versão nova, junta campo a campo (WW_MERGE, em common.js) e grava de novo;
+       - mudanças feitas em outro lugar chegam ao vivo (tempo real, com conferência a cada 5 s). */
+    var M = window.WW_MERGE, st = document.getElementById("cloud-st"), timer = null, pending = null;
+    var base = M.clone(r.data.data || null), ver = r.data.updated_at, portrait = r.data.portrait || "", q = Promise.resolve(), conflitos = 0;
     function say(t, c){ st.textContent = t; st.className = "cst" + (c ? " " + c : ""); }
-    function flush(){
-      clearTimeout(timer); timer = null;
-      if(!pending){ return Promise.resolve(); }
-      var obj = pending; pending = null;
-      var nome = ((obj.S && obj.S.ident && obj.S.ident.nome) || "").trim();
-      return sb.from("fichas").update({data: obj, nome: nome}).eq("id", id).then(function(x){
-        if(x.error){ say("Erro ao salvar: " + x.error.message, "err"); pending = pending || obj; }
-        else if(!pending){ say("Salvo na nuvem ✓", "ok"); }
+    function nomeDe(o){ return ((o && o.S && o.S.ident && o.S.ident.nome) || "").trim(); }
+    function local(){ return window.CLOUD.snapshot ? M.clone(window.CLOUD.snapshot()) : M.clone(pending); }
+    function enqueue(fn){ q = q.then(fn).catch(function(e){ say("Erro: " + (e && e.message || e), "err"); }); return q; }
+    function remote(){
+      return sb.from("fichas").select("data,portrait,updated_at").eq("id", id).maybeSingle().then(function(x){
+        if(x.error){ throw x.error; }
+        if(!x.data){ throw new Error("a ficha foi excluída ou você perdeu o acesso."); }
+        return x.data;
       });
     }
+    /* Traz o que mudou no banco para a tela, sem perder o que ainda não foi salvo aqui */
+    function absorb(rem){
+      if(rem.portrait !== undefined && (rem.portrait || "") !== portrait){
+        portrait = rem.portrait || ""; window.CLOUD.portrait = portrait;
+        if(window.CLOUD.onPortrait){ window.CLOUD.onPortrait(portrait); }
+      }
+      if(rem.updated_at === ver){ return false; }
+      var loc = local(), merged = rem.data ? M.merge(base, loc, rem.data) : loc;
+      base = M.clone(rem.data || null); ver = rem.updated_at;
+      if(window.CLOUD.apply && !M.eq(merged, loc)){ window.CLOUD.apply(merged); }
+      if(M.eq(merged, rem.data)){ pending = null; clearTimeout(timer); timer = null; say("Salvo na nuvem ✓", "ok"); return false; }
+      pending = window.CLOUD.snapshot ? window.CLOUD.snapshot() : merged;
+      return true;   // ainda há mudanças daqui para gravar
+    }
+    function send(){
+      clearTimeout(timer); timer = null;
+      if(!pending){ return; }
+      var sent = M.clone(pending); pending = null;
+      return sb.from("fichas").update({data: sent, nome: nomeDe(sent)}).eq("id", id).eq("updated_at", ver).select("updated_at").then(function(x){
+        if(x.error){ say("Erro ao salvar: " + x.error.message, "err"); if(!pending){ pending = sent; } return; }
+        if(x.data && x.data.length){
+          ver = x.data[0].updated_at; base = sent; conflitos = 0;
+          if(!pending){ say("Salvo na nuvem ✓", "ok"); }
+          return;
+        }
+        // alguém gravou antes: junta e tenta de novo
+        if(!pending){ pending = sent; }
+        if(++conflitos > 5){ say("A ficha está mudando sem parar em outro lugar. Recarregue a página.", "err"); return; }
+        return remote().then(function(rem){
+          absorb(rem);
+          say("A ficha mudou em outro lugar: juntei as mudanças.", "ok");
+          if(pending){ return send(); }
+        });
+      }, function(){ if(!pending){ pending = sent; } say("Sem conexão: as mudanças ficam aqui e são salvas na próxima alteração.", "err"); });
+    }
+    function sync(){
+      return enqueue(function(){
+        return remote().then(function(rem){
+          if(absorb(rem)){ say("Salvando…"); return send(); }
+        });
+      });
+    }
+    function flush(){ clearTimeout(timer); timer = null; return enqueue(send); }
     window.CLOUD = {
-      id: id, data: r.data.data, portrait: r.data.portrait || "", armed: false,
+      id: id, data: r.data.data, portrait: portrait, armed: false,
+      snapshot: null,   // sheet.js: estado atual da ficha
+      apply: null,      // sheet.js: mostra na tela uma versão juntada
+      onPortrait: null, // sheet.js: a imagem mudou em outro lugar
       save: function(obj){
         if(!this.armed){ return; }
         pending = obj; say("Salvando…");
         clearTimeout(timer); timer = setTimeout(flush, 800);
       },
+      sync: sync,
       savePortrait: function(p){
         say("Salvando imagem…");
-        return sb.from("fichas").update({portrait: p || null}).eq("id", id).then(function(x){
-          if(x.error){ say("Erro ao salvar a imagem: " + x.error.message, "err"); }
-          else { say("Salvo na nuvem ✓", "ok"); }
+        return enqueue(function(){
+          return sb.from("fichas").update({portrait: p || null}).eq("id", id).select("updated_at").then(function(x){
+            if(x.error){ say("Erro ao salvar a imagem: " + x.error.message, "err"); return false; }
+            portrait = p || ""; window.CLOUD.portrait = portrait;
+            say("Salvo na nuvem ✓", "ok");
+            return remote().then(function(rem){ if(absorb(rem)){ return send(); } }).then(function(){ return true; }, function(){ return true; });
+          });
         });
+      },
+      /* Retratos no Storage (pasta "retratos", criada pelo fase3.sql). Devolve o endereço público. */
+      uploadPortrait: function(blob){
+        var ext = /png/.test(blob.type) ? "png" : /jpe?g/.test(blob.type) ? "jpg" : "webp";
+        var path = id + "/" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + "." + ext;
+        return sb.storage.from("retratos").upload(path, blob, {contentType: blob.type, upsert: false, cacheControl: "31536000"}).then(function(x){
+          if(x.error){ throw x.error; }
+          return sb.storage.from("retratos").getPublicUrl(path).data.publicUrl;
+        });
+      },
+      /* Apaga do Storage uma imagem antiga desta ficha (se for de lá) */
+      removeStored: function(url){
+        var k = "/storage/v1/object/public/retratos/", i = (url || "").indexOf(k);
+        if(i < 0){ return Promise.resolve(); }
+        var path = decodeURIComponent(url.slice(i + k.length).split("?")[0]);
+        if(path.indexOf(id + "/") !== 0){ return Promise.resolve(); }
+        return sb.storage.from("retratos").remove([path]).then(function(){}, function(){});
       }
     };
-    document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden"){ flush(); } });
+    document.addEventListener("visibilitychange", function(){
+      if(document.visibilityState === "hidden"){ flush(); } else { sync(); }
+    });
     window.addEventListener("pagehide", function(){ flush(); });
+    /* Ao vivo: avisos do banco + conferência a cada 5 s (caso o tempo real não chegue) */
+    var rtT = null;
+    try {
+      sb.channel("ficha-" + id).on("postgres_changes", {event: "UPDATE", schema: "public", table: "fichas", filter: "id=eq." + id}, function(p){
+        if(p.new && p.new.updated_at && p.new.updated_at === ver){ return; }
+        clearTimeout(rtT); rtT = setTimeout(sync, 150);
+      }).subscribe();
+    } catch(e){}
+    setInterval(function(){
+      if(document.visibilityState !== "visible" || !window.CLOUD.armed){ return; }
+      sb.from("fichas").select("updated_at").eq("id", id).maybeSingle().then(function(x){
+        if(!x.error && x.data && x.data.updated_at !== ver){ sync(); }
+      });
+    }, 5000);
     var s = document.createElement("script");
-    s.src = "sheet.js?v=11";
+    s.src = "sheet.js?v=12";
     s.onload = function(){ window.CLOUD.armed = true; msg.hidden = true; main.classList.remove("loading"); say("Salvo na nuvem ✓", "ok"); };
     s.onerror = function(){ fail("Não foi possível carregar o arquivo sheet.js."); };
     document.body.appendChild(s);

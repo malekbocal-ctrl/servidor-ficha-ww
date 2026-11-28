@@ -76,6 +76,90 @@ window.WW_TURNO = {
   }
 };
 
+/* Juntar mudanças: base = como a ficha estava, local = o que mudou aqui, remoto = o que está no banco agora.
+   Campo a campo: o que só mudou de um lado entra; se os dois lados mudaram o mesmo campo, vale o local.
+   Objetos são juntados por chave; listas (ataques, técnicas…) contam como um campo só. */
+window.WW_MERGE = (function(){
+  function isObj(v){ return v !== null && typeof v === "object" && !Array.isArray(v); }
+  function eq(a, b){
+    if(a === b){ return true; }
+    if(a === null || b === null || typeof a !== "object" || typeof b !== "object"){
+      // "45" e 45 são o mesmo valor (a ficha guarda texto; o combate, número)
+      return (typeof a === "number" || typeof a === "string") && (typeof b === "number" || typeof b === "string") && a !== "" && b !== "" && String(a) === String(b);
+    }
+    if(Array.isArray(a) !== Array.isArray(b)){ return false; }
+    if(Array.isArray(a)){
+      if(a.length !== b.length){ return false; }
+      for(var i = 0; i < a.length; i++){ if(!eq(a[i], b[i])){ return false; } }
+      return true;
+    }
+    var ka = Object.keys(a).filter(function(k){ return a[k] !== undefined; }), kb = Object.keys(b).filter(function(k){ return b[k] !== undefined; });
+    if(ka.length !== kb.length){ return false; }
+    return ka.every(function(k){ return Object.prototype.hasOwnProperty.call(b, k) && eq(a[k], b[k]); });
+  }
+  function clone(v){ return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+  function merge(base, local, remote){
+    if(eq(local, base)){ return clone(remote); }
+    if(eq(remote, base) || eq(remote, local)){ return clone(local); }
+    if(isObj(base) && isObj(local) && isObj(remote)){
+      var out = {}, keys = {};
+      [base, local, remote].forEach(function(o){ Object.keys(o).forEach(function(k){ keys[k] = true; }); });
+      Object.keys(keys).forEach(function(k){
+        var v = merge(base[k], local[k], remote[k]);
+        if(v !== undefined){ out[k] = v; }
+      });
+      return out;
+    }
+    return clone(local);
+  }
+  return {merge: merge, eq: eq, clone: clone};
+})();
+
+/* Gravar numa ficha sem apagar o que outra pessoa salvou no meio-tempo.
+   Lê a ficha, aplica a mudança e grava só se ninguém gravou depois da leitura
+   (confere o updated_at). Se alguém gravou, lê de novo e repete. A função "mudar" pode:
+   devolver false (não grava nada) ou lançar um erro (cancela). */
+window.WW_FICHA = {
+  patch: function(id, mudar, tent){
+    var sb = window.sb; tent = tent || 0;
+    return sb.from("fichas").select("data,updated_at").eq("id", id).maybeSingle().then(function(r){
+      if(r.error){ throw r.error; }
+      if(!r.data){ throw new Error("ficha não encontrada ou sem permissão."); }
+      var d = r.data.data || {}, res = mudar(d);
+      if(res === false){ return {data: d, updated_at: r.data.updated_at, gravou: false}; }
+      return sb.from("fichas").update({data: d}).eq("id", id).eq("updated_at", r.data.updated_at).select("updated_at").then(function(u){
+        if(u.error){ throw u.error; }
+        if(!u.data || !u.data.length){
+          if(tent >= 4){ throw new Error("a ficha mudou várias vezes seguidas; tente de novo."); }
+          return window.WW_FICHA.patch(id, mudar, tent + 1);
+        }
+        return {data: d, updated_at: u.data[0].updated_at, gravou: true};
+      });
+    });
+  }
+};
+
+/* Histórico do combate (tabela combate_log, criada pelo fase3.sql).
+   Sem a tabela, fica quieto: o combate funciona como antes. */
+window.WW_LOG = {
+  off: false,
+  semTabela: function(e){
+    var m = (e && (e.message || e.details)) || "";
+    return (e && (e.code === "42P01" || e.code === "PGRST205")) || /combate_log/.test(m) && /(does not exist|not find|schema cache)/i.test(m);
+  },
+  /* tipo: ataque | dano | vida | est | turno | condicao | sistema; estado: null | "pendente" | "aplicado" */
+  add: function(inicio, tipo, texto, dados, estado){
+    var L = window.WW_LOG;
+    if(L.off || !window.sb){ return Promise.resolve(null); }
+    var row = {combate_inicio: inicio || null, tipo: tipo, texto: String(texto || "").slice(0, 1000), dados: dados || {}};
+    if(estado){ row.estado = estado; }
+    return window.sb.from("combate_log").insert(row).select("id").single().then(function(r){
+      if(r.error){ if(L.semTabela(r.error)){ L.off = true; return null; } throw r.error; }
+      return r.data;
+    });
+  }
+};
+
 /* Aviso de combate: quando o mestre inicia um combate, aparece um pop-up
    em qualquer página do site (menos na própria página do combate). */
 (function(){
