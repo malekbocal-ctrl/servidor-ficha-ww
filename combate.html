@@ -71,6 +71,20 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
   --grid:color-mix(in srgb,var(--muted) 45%,transparent);
   background-image:linear-gradient(to right,var(--grid) 1px,transparent 1px),linear-gradient(to bottom,var(--grid) 1px,transparent 1px);
   background-size:var(--cell) var(--cell);touch-action:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.board{isolation:isolate}
+.bgl{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:var(--panel)}
+.bgl img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}
+.bgl .gr{position:absolute;inset:0;
+  background-image:linear-gradient(to right,var(--gl) 1px,transparent 1px),linear-gradient(to bottom,var(--gl) 1px,transparent 1px);
+  background-size:var(--cell) var(--cell);box-shadow:inset -1px -1px 0 var(--gl);--gl:rgba(0,0,0,.45)}
+.bgp .bgc{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+.bgp .bgc label{display:flex;flex-direction:column;gap:3px;font-size:.88rem;font-weight:700}
+.bgp .bgc input[type=number]{flex:none;width:8ch;padding:3px 6px}
+.bgp .bgc select{font:inherit;font-size:.9rem;padding:3px 6px;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
+.bgp .bgc input[type=range]{flex:none;width:140px;padding:0;accent-color:var(--sea)}
+.bgp .bgc .dck{flex:none;flex-direction:row;align-items:center}
+.bgp .bgf{cursor:pointer}
+.bgp .st b{color:var(--ink)}
 .tok{position:absolute;width:calc(var(--cell) - 4px);height:calc(var(--cell) - 4px);margin:2px;border-radius:50%;border:2px solid var(--sea);background:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--cell) * .38);color:var(--ink);user-select:none;-webkit-user-select:none;transition:left .12s,top .12s}
 .tok.mv{cursor:grab;touch-action:none}
 .tok img{width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
@@ -225,6 +239,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <button id="add" type="button">+ Adicionar fichas</button>
       <button id="add-npc" type="button">+ NPC rápido</button>
       <button id="start" class="go" type="button">⚔ Iniciar combate</button>
+      <button id="bg-btn" class="mini" type="button" aria-expanded="false" aria-controls="bg-panel">🗺 Fundo</button>
       <button id="dc-btn" class="mini" type="button" aria-expanded="false" aria-controls="dc-panel">Discord</button>
       <button id="end" class="dng" type="button">Encerrar combate</button>
     </span>
@@ -236,6 +251,27 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <button id="dc-send" class="mini" type="button">Enviar agora</button>
     <a class="btn mini" href="index.html#discord">Escolher canais</a>
     <div id="dc-st" class="st" role="status" aria-live="polite"></div>
+  </div>
+
+  <div id="bg-panel" class="dcp bgp m-only" hidden>
+    <div class="tt">Fundo do tabuleiro (todos veem; fica salvo até você trocar ou remover)</div>
+    <label class="btn mini bgf">Escolher imagem…<input id="bg-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
+    <button id="bg-del" class="mini dng" type="button">Remover fundo</button>
+    <div class="bgc">
+      <label>Encaixe
+        <select id="bg-fit">
+          <option value="largura">Manter a proporção</option>
+          <option value="esticar">Esticar nas 20 × 20 casas</option>
+        </select>
+      </label>
+      <label title="Quantas casas do tabuleiro a imagem ocupa na horizontal">Largura (casas) <input id="bg-w" type="number" min="1" max="80" step="0.5"></label>
+      <label title="Move o mapa para a direita (positivo) ou para a esquerda (negativo)">Mover → (casas) <input id="bg-x" type="number" min="-80" max="80" step="0.25"></label>
+      <label title="Move o mapa para baixo (positivo) ou para cima (negativo)">Mover ↓ (casas) <input id="bg-y" type="number" min="-80" max="80" step="0.25"></label>
+      <label>Opacidade <input id="bg-op" type="range" min="10" max="100" step="5"></label>
+      <label class="dck"><input id="bg-grid" type="checkbox"> Mostrar a grade</label>
+    </div>
+    <div class="st">Se o mapa já tem grade desenhada, ponha em <b>Largura</b> o número de casas que ele tem na horizontal e acerte com <b>Mover</b> até as linhas baterem.</div>
+    <div id="bg-st" class="st" role="status" aria-live="polite"></div>
   </div>
 
   <div id="msg" class="msg" role="status" aria-live="polite"></div>
@@ -343,9 +379,23 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       return {id: String(c.id || Math.random().toString(36).slice(2, 9)), n: String(c.n).slice(0, 40), t: t === null ? null : Math.max(1, t)};
     });
   }
+  /* Fundo do tabuleiro: {url, nw, nh (tamanho da imagem), fit: "largura" | "esticar",
+     w: largura em casas, x, y: deslocamento em casas, op: opacidade, grid: mostrar a grade} */
+  function fnum(v, d, lo, hi){ var n = parseFloat(v); return isNaN(n) ? d : Math.max(lo, Math.min(hi, n)); }
+  function bgOf(b){
+    if(!b || typeof b.url !== "string" || !/^(https?:|data:image\/)/.test(b.url)){ return null; }
+    return {url: b.url, nw: fnum(b.nw, 0, 0, 1e5), nh: fnum(b.nh, 0, 0, 1e5), fit: b.fit === "esticar" ? "esticar" : "largura",
+      w: fnum(b.w, N, 1, 80), x: fnum(b.x, 0, -80, 80), y: fnum(b.y, 0, -80, 80), op: fnum(b.op, 1, .1, 1), grid: b.grid !== false};
+  }
+  /* Retângulo do fundo, em casas */
+  function bgRect(b){
+    if(b.fit === "esticar"){ return {x: 0, y: 0, w: N, h: N}; }
+    return {x: b.x, y: b.y, w: b.w, h: b.nw && b.nh ? b.w * b.nh / b.nw : b.w};
+  }
+  function stateOf(){ return {round:C.round, turn:C.turn, parts:C.parts, info:C.info, bg:C.bg || null}; }
   function normalize(e){
     e = e || {};
-    var c = {round: Math.max(1, num(e.round) || 1), turn: e.turn || null, info: (e.info && typeof e.info === "object") ? e.info : {}, parts: []};
+    var c = {round: Math.max(1, num(e.round) || 1), turn: e.turn || null, info: (e.info && typeof e.info === "object") ? e.info : {}, parts: [], bg: bgOf(e.bg)};
     (Array.isArray(e.parts) ? e.parts : []).forEach(function(p){
       if(p && p.id){ c.parts.push({id: String(p.id), ini: p.ini === null || p.ini === undefined ? null : num(p.ini), x: num(p.x) || 0, y: num(p.y) || 0, cond: condsOf(p.cond)}); }
     });
@@ -389,7 +439,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     clearTimeout(saveT); saveT = null;
     if(saving){ saveAgain = true; return; }
     saving = true;
-    var st = {round:C.round, turn:C.turn, parts:C.parts, info:C.info};
+    var st = stateOf();
     lastSent = JSON.stringify(st);
     var moved = movedLocal; movedLocal = {};
     sb.from("combate").update({estado: st}).eq("id", 1).then(function(r){
@@ -1238,6 +1288,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var ae = document.activeElement;
     var focusId = ae && ae.classList && ae.classList.contains("tok") ? ae.getAttribute("data-id") : null;
     board.textContent = "";
+    if(C.bg){ board.appendChild(bgLayer(C.bg)); }
     C.parts.forEach(function(p){ board.appendChild(mkToken(p)); });
     drawReach(); drawAim(); zerarVez();
     if(focusId){ var t = board.querySelector('[data-id="' + focusId + '"]'); if(t){ t.focus({preventScroll:true}); } }
@@ -1292,13 +1343,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         if((re.turn !== (last.turn || null) || re.round !== (last.round || 1)) && !saveT && !saving){
           C.turn = re.turn; C.round = re.round; sel = C.turn;
           re.parts.forEach(function(rp){ var p = part(rp.id); if(p){ p.cond = rp.cond; } });
-          lastSent = JSON.stringify({round:C.round, turn:C.turn, parts:C.parts, info:C.info});
+          lastSent = JSON.stringify(stateOf());
           logSoon();
         }
         dcSchedule();
       }
     } else {
-      if(!ROW.ativo){ C = blank(); }
+      if(!ROW.ativo){ C = blank(); C.bg = bgOf(row.estado && row.estado.bg); }   // o mapa aparece mesmo antes de começar
       else { C = normalize(row.estado); }
       if(ROW.ativo && ROW.iniciado_em){ try { localStorage.setItem(SEEN, ROW.iniciado_em); } catch(e){} }
       if(wasActive && !ROW.ativo){ say("O mestre encerrou o combate."); }
@@ -1499,10 +1550,111 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     }).then(function(){ $("nf-ok").disabled = false; });
   });
 
+  /* ---- Fundo do tabuleiro (imagem do mapa) ----
+     A imagem fica no Storage (pasta "mapas", criada pelo mapas.sql); posição e tamanho ficam em C.bg. */
+  var bgEl = null;
+  function bgLayer(b){
+    if(!bgEl){
+      bgEl = el("div", "bgl"); bgEl.setAttribute("aria-hidden", "true");
+      var ni = el("img"); ni.alt = ""; ni.draggable = false; ni.decoding = "async";
+      ni.addEventListener("load", function(){   // imagem sem tamanho conhecido: o mestre grava o tamanho real
+        if(me && me.master && C.bg && C.bg.url === ni.getAttribute("src") && !C.bg.nw && ni.naturalWidth){
+          C.bg.nw = ni.naturalWidth; C.bg.nh = ni.naturalHeight; persist(); render();
+        }
+      });
+      bgEl.appendChild(ni); bgEl.appendChild(el("div", "gr"));
+    }
+    var im = bgEl.firstChild, r = bgRect(b), cs = function(v){ return "calc(var(--cell) * " + v + ")"; };
+    if(im.getAttribute("src") !== b.url){ im.src = b.url; }
+    im.style.left = cs(r.x); im.style.top = cs(r.y); im.style.width = cs(r.w); im.style.height = cs(r.h);
+    im.style.opacity = String(b.op);
+    bgEl.lastChild.hidden = !b.grid;
+    return bgEl;
+  }
+  var BGB = "mapas";
+  function bgSay(t, c){ $("bg-st").textContent = t || ""; $("bg-st").className = "st" + (c ? " " + c : ""); }
+  function bgLock(){
+    var b = C.bg, free = !!b && b.fit !== "esticar";
+    ["bg-fit", "bg-op", "bg-grid", "bg-del"].forEach(function(id){ $(id).disabled = !b; });
+    ["bg-w", "bg-x", "bg-y"].forEach(function(id){ $(id).disabled = !free; });
+  }
+  function bgFill(){
+    var d = C.bg || {fit: "largura", w: N, x: 0, y: 0, op: 1, grid: true};
+    $("bg-fit").value = d.fit; $("bg-w").value = d.w; $("bg-x").value = d.x; $("bg-y").value = d.y;
+    $("bg-op").value = Math.round(d.op * 100); $("bg-grid").checked = d.grid;
+    bgLock();
+  }
+  function bgSet(){
+    if(!C.bg){ return; }
+    var b = C.bg;
+    C.bg = bgOf({url: b.url, nw: b.nw, nh: b.nh, fit: $("bg-fit").value, w: fnum($("bg-w").value, b.w, 1, 80),
+      x: fnum($("bg-x").value, b.x, -80, 80), y: fnum($("bg-y").value, b.y, -80, 80), op: fnum($("bg-op").value, 100, 10, 100) / 100, grid: $("bg-grid").checked});
+    bgLock(); persist(); render();
+  }
+  ["bg-w", "bg-x", "bg-y", "bg-op"].forEach(function(id){ $(id).addEventListener("input", bgSet); });
+  ["bg-fit", "bg-grid"].forEach(function(id){ $(id).addEventListener("change", bgSet); });
+  $("bg-btn").addEventListener("click", function(){
+    var pn = $("bg-panel"); pn.hidden = !pn.hidden; $("bg-btn").setAttribute("aria-expanded", String(!pn.hidden));
+    if(!pn.hidden){ bgFill(); }
+  });
+  /* Reduz mapas muito grandes (até 3000 px no lado maior) e converte para WebP antes de enviar */
+  function shrink(file, MAX){
+    return new Promise(function(ok, no){
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function(){
+        var k = Math.min(1, MAX / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        c.getContext("2d").drawImage(im, 0, 0, w, h); URL.revokeObjectURL(u);
+        c.toBlob(function(bw){
+          if(bw && bw.type === "image/webp"){ ok({blob: bw, w: w, h: h, ext: "webp"}); return; }
+          c.toBlob(function(bj){ if(bj){ ok({blob: bj, w: w, h: h, ext: "jpg"}); } else { no(new Error("não foi possível converter a imagem.")); } }, "image/jpeg", .88);
+        }, "image/webp", .86);
+      };
+      im.onerror = function(){ URL.revokeObjectURL(u); no(new Error("o navegador não conseguiu abrir esse arquivo como imagem.")); };
+      im.src = u;
+    });
+  }
+  function bgPath(url){ var m = /\/object\/public\/mapas\/([^?#]+)/.exec(url || ""); return m ? decodeURIComponent(m[1]) : null; }
+  function bgErr(e){
+    var m = (e && e.message) || String(e);
+    if(/bucket.*not.*found|not found|404/i.test(m)){ m = "a pasta de mapas ainda não existe. Rode o arquivo mapas.sql no SQL Editor do Supabase (veja o PASSO-A-PASSO)."; }
+    bgSay("Erro: " + m, "err");
+  }
+  $("bg-file").addEventListener("change", function(){
+    var f = this.files && this.files[0]; this.value = "";
+    if(!f){ return; }
+    var old = C.bg && C.bg.url;
+    bgSay("Preparando a imagem…");
+    shrink(f, 3000).then(function(r){
+      bgSay("Enviando o mapa…");
+      var path = "combate/" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8) + "." + r.ext;
+      return sb.storage.from(BGB).upload(path, r.blob, {contentType: r.blob.type, upsert: false}).then(function(up){
+        if(up.error){ throw up.error; }
+        var url = sb.storage.from(BGB).getPublicUrl(path).data.publicUrl, prev = C.bg || {};
+        // mapa novo começa cobrindo a largura do tabuleiro; opacidade e grade continuam como estavam
+        C.bg = bgOf({url: url, nw: r.w, nh: r.h, fit: "largura", w: N, x: 0, y: 0, op: prev.op || 1, grid: prev.grid !== false});
+        bgFill(); persist(); render();
+        return waitSaved().then(function(){
+          bgSay("Fundo salvo ✓ Todos já estão vendo.", "ok");
+          var p = bgPath(old); if(p && old !== url){ sb.storage.from(BGB).remove([p]).then(function(){}, function(){}); }
+        });
+      });
+    }).catch(bgErr);
+  });
+  $("bg-del").addEventListener("click", function(){
+    if(!C.bg || !confirm("Remover o fundo do tabuleiro? A imagem do mapa é apagada do Storage.")){ return; }
+    var p = bgPath(C.bg.url);
+    C.bg = null; bgFill(); persist(); render();
+    waitSaved().then(function(){
+      bgSay("Fundo removido.", "ok");
+      if(p){ sb.storage.from(BGB).remove([p]).then(function(){}, function(){}); }
+    });
+  });
+
   /* ---- Mestre: iniciar e encerrar ---- */
   $("start").addEventListener("click", function(){
     if(!C.parts.length){ return; }
-    var when = new Date().toISOString(), st = {round:C.round, turn:C.turn, parts:C.parts, info:C.info};
+    var when = new Date().toISOString(), st = stateOf();
     $("start").disabled = true;
     lastSent = JSON.stringify(st);
     sb.from("combate").update({ativo: true, iniciado_em: when, estado: st}).eq("id", 1).then(function(r){
@@ -1520,7 +1672,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     if(!confirm("Encerrar o combate? O tabuleiro, as iniciativas e a rodada serão limpos. As fichas não mudam." +
       (temps.length ? "\n\n" + temps.length + (temps.length === 1 ? " NPC temporário será apagado." : " NPCs temporários serão apagados.") : ""))){ return; }
     var last = {round: C.round, active: ROW.ativo, inicio: ROW.iniciado_em};
-    C = blank(); sel = null; movedLocal = {};
+    var keepBg = C.bg || null;
+    C = blank(); C.bg = keepBg; sel = null; movedLocal = {};   // o mapa continua para o próximo combate
     lastSent = JSON.stringify(C);
     sb.from("combate").update({ativo: false, iniciado_em: null, estado: C}).eq("id", 1).then(function(r){
       if(r.error){ say("Erro ao encerrar: " + r.error.message, "err"); return; }
@@ -1597,10 +1750,21 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var K = {bg:"#0e1a26", panel:"#152636", grid:"#3a5168", ink:"#e6edf2", muted:"#93a5b4", sea:"#58b4d1", gold:"#d9a846"};
     g.fillStyle = K.bg; g.fillRect(0, 0, W, W);
     g.fillStyle = K.panel; g.fillRect(PAD, PAD, n * CELL, n * CELL);
-    g.strokeStyle = K.grid; g.lineWidth = 1;
-    for(var i = 0; i <= n; i++){
-      g.beginPath(); g.moveTo(PAD + i * CELL + .5, PAD); g.lineTo(PAD + i * CELL + .5, PAD + n * CELL); g.stroke();
-      g.beginPath(); g.moveTo(PAD, PAD + i * CELL + .5); g.lineTo(PAD + n * CELL, PAD + i * CELL + .5); g.stroke();
+    return loadBgImg(C.bg && C.bg.url).then(function(bim){
+    var bg = C.bg;
+    if(bim && bg){   // mapa de fundo, recortado na área do tabuleiro
+      var br = bgRect(bg);
+      g.save(); g.beginPath(); g.rect(PAD, PAD, n * CELL, n * CELL); g.clip();
+      g.globalAlpha = bg.op;
+      g.drawImage(bim, PAD + (br.x - fr.x0) * CELL, PAD + (br.y - fr.y0) * CELL, br.w * CELL, br.h * CELL);
+      g.restore();
+    }
+    if(!(bim && bg && !bg.grid)){
+      g.strokeStyle = bim ? "rgba(0,0,0,.45)" : K.grid; g.lineWidth = 1;
+      for(var i = 0; i <= n; i++){
+        g.beginPath(); g.moveTo(PAD + i * CELL + .5, PAD); g.lineTo(PAD + i * CELL + .5, PAD + n * CELL); g.stroke();
+        g.beginPath(); g.moveTo(PAD, PAD + i * CELL + .5); g.lineTo(PAD + n * CELL, PAD + i * CELL + .5); g.stroke();
+      }
     }
     // números das colunas e linhas (os mesmos do tabuleiro completo)
     var every = CELL >= 34 ? 1 : 5;
@@ -1635,6 +1799,22 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       });
       return new Promise(function(ok){ cv.toBlob(function(b){ ok(b); }, "image/png"); });
     });
+    });
+  }
+  /* O mapa vem do Storage (outro endereço): precisa de crossOrigin para poder virar PNG.
+     Se o servidor não permitir, o Discord recebe o tabuleiro sem o mapa. */
+  var bgImgCache = {};
+  function loadBgImg(src){
+    if(!src){ return Promise.resolve(null); }
+    if(!bgImgCache[src]){
+      bgImgCache[src] = new Promise(function(ok){
+        var im = new Image();
+        if(!/^data:/.test(src)){ im.crossOrigin = "anonymous"; }
+        im.onload = function(){ ok(im); }; im.onerror = function(){ ok(null); };
+        im.src = src;
+      });
+    }
+    return bgImgCache[src];
   }
   function dcSchedule(now){
     if(!me || !me.master || !ROW.ativo || !dcReady()){ return; }
@@ -1643,7 +1823,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   function dcSync(){
     if(!dcReady() || !ROW.ativo){ return Promise.resolve(); }
     if(dcBusy){ dcAgain = true; return Promise.resolve(); }
-    var sig = JSON.stringify([ROW.iniciado_em, C.round, C.turn, C.parts, Object.keys(C.info).map(function(k){ var i = C.info[k]; return [k, i.pk || "", i.nome, i.hp, i.hpm]; })]);
+    var sig = JSON.stringify([ROW.iniciado_em, C.round, C.turn, C.parts, C.bg || null,Object.keys(C.info).map(function(k){ var i = C.info[k]; return [k, i.pk || "", i.nome, i.hp, i.hpm]; })]);
     if(sig === dcLast){ return Promise.resolve(); }
     dcBusy = true; dcSay("Atualizando a mensagem no Discord…");
     return waitSaved().then(drawBoard).then(function(blob){
