@@ -76,6 +76,16 @@ window.WW_TURNO = {
   }
 };
 
+/* Estado de saúde sem números (o que os jogadores veem de um NPC no combate) */
+window.WW_SAUDE = function(hp, hpm){
+  hp = parseInt(hp, 10); hpm = parseInt(hpm, 10);
+  if(isNaN(hp)){ return "?"; }
+  if(hp <= 0){ return "caído"; }
+  if(isNaN(hpm) || hpm <= 0){ return "de pé"; }
+  var r = hp / hpm;
+  return r >= 1 ? "ileso" : r > 0.5 ? "ferido" : r > 0.25 ? "muito ferido" : "quase caindo";
+};
+
 /* Juntar mudanças: base = como a ficha estava, local = o que mudou aqui, remoto = o que está no banco agora.
    Campo a campo: o que só mudou de um lado entra; se os dois lados mudaram o mesmo campo, vale o local.
    Objetos são juntados por chave; listas (ataques, técnicas…) contam como um campo só. */

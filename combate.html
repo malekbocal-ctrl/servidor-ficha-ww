@@ -200,6 +200,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .pick input{width:18px;height:18px;accent-color:var(--sea)}
 .pick small{color:var(--muted);display:block;font-size:.8rem}
 .grpn{margin:12px 0 2px;font-size:.85rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.pick .qty{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--muted)}
+.pick .qty input{width:5ch;height:auto;font:inherit;padding:2px 4px;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
+.nf{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px 14px;padding-bottom:12px}
+.nf label{display:flex;flex-direction:column;gap:3px;font-size:.88rem;font-weight:700}
+.nf input[type=text],.nf input[type=number]{font:inherit;font-weight:400;padding:4px 8px;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
+.nf .nfw{grid-column:1/-1}
+.nf .nfc{flex-direction:row;align-items:center;gap:8px;font-weight:500}
+.nf .nfc input{width:18px;height:18px;accent-color:var(--sea);flex:none}
+.nfh{grid-column:1/-1;margin:0;color:var(--muted);font-size:.9rem}
+.nf .msg{grid-column:1/-1;margin:0}
 </style>
 </head>
 <body>
@@ -213,6 +223,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <span id="my-links" style="display:contents"></span>
     <span class="m-only" style="display:contents">
       <button id="add" type="button">+ Adicionar fichas</button>
+      <button id="add-npc" type="button">+ NPC rápido</button>
       <button id="start" class="go" type="button">⚔ Iniciar combate</button>
       <button id="dc-btn" class="mini" type="button" aria-expanded="false" aria-controls="dc-panel">Discord</button>
       <button id="end" class="dng" type="button">Encerrar combate</button>
@@ -267,6 +278,28 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <option value="Desvantagem"></option><option value="Despertado"></option>
 </datalist>
 
+<dialog id="dlg-npc" aria-labelledby="npc-t">
+  <form class="dlg" id="npc-form" method="dialog">
+    <header><h2 id="npc-t">NPC rápido</h2></header>
+    <div class="body nf">
+      <p class="nfh">Cria uma ficha de NPC simples e já põe no tabuleiro. Dá para abrir a ficha depois e completar.</p>
+      <label class="nfw">Nome <input id="nf-nome" type="text" maxlength="40" required placeholder="ex.: Pirata"></label>
+      <label>Quantidade <input id="nf-qtd" type="number" min="1" max="12" value="1" inputmode="numeric"></label>
+      <label>Vida <input id="nf-vida" type="number" min="1" max="9999" value="30" inputmode="numeric"></label>
+      <label>Estamina <input id="nf-est" type="number" min="0" max="9999" value="0" inputmode="numeric"></label>
+      <label>Deslocamento <input id="nf-desl" type="number" min="0" max="40" value="5" inputmode="numeric"></label>
+      <label>Acerto (d20 +) <input id="nf-acerto" type="number" min="-10" max="50" value="5" inputmode="numeric"></label>
+      <label>Dano <input id="nf-dano" type="text" maxlength="20" value="1d6" placeholder="ex.: 2d6+3"></label>
+      <label class="nfw nfc"><input id="nf-salvar" type="checkbox"> Guardar na lista de NPCs (sem isso, é apagado quando o combate for encerrado)</label>
+      <p id="nf-msg" class="msg" role="status" aria-live="polite"></p>
+    </div>
+    <footer>
+      <button id="nf-cancel" class="mini" type="button">Cancelar</button>
+      <button id="nf-ok" class="pri" type="submit">Criar e pôr no tabuleiro</button>
+    </footer>
+  </form>
+</dialog>
+
 <dialog id="dlg" aria-labelledby="dlg-t">
   <div class="dlg">
     <header><h2 id="dlg-t">Adicionar fichas ao combate</h2></header>
@@ -280,7 +313,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="common.js?v=6"></script>
+<script src="common.js?v=7"></script>
 <script>
 (function(){
   var N = 20, OLDKEY = "wanted-warriors-combate", ZKEY = "wanted-warriors-combate-zoom", SEEN = "wanted-warriors-combate-visto";
@@ -435,8 +468,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       if(r.antes === r.depois){ say("Nada mudou na ficha de " + nome + ".", "ok"); return; }
       var dl = r.depois - r.antes;
       say("Salvo na ficha de " + nome + " ✓", "ok");
-      log(key === "hp" ? "vida" : "est", ICO_K[key] + " " + nome + ": " + (dl < 0 ? "−" : "+") + Math.abs(dl) + " " + NOME_K[key] + " (" + r.antes + " → " + r.depois + ")",
-        {ficha: id, campo: key, delta: dl, antes: r.antes, depois: r.depois}, "aplicado");
+      log(key === "hp" ? "vida" : "est", ICO_K[key] + " " + nome + ": " + (dl < 0 ? "−" : "+") + Math.abs(dl) + " " + NOME_K[key] + (info(id).npc ? "" : " (" + r.antes + " → " + r.depois + ")"),
+        {ficha: id, campo: key, delta: dl, antes: r.antes, depois: r.depois, npc: !!info(id).npc}, "aplicado");
     }).catch(function(e){
       say("Erro ao salvar na ficha: " + (e && e.message || e), "err");
       refreshStats();
@@ -469,6 +502,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var f = F[id]; if(!f){ return false; }
     var o = C.info[id] || {}, before = JSON.stringify(o);
     o.nome = f.nome; o.owner = f.owner_id; o.hp = f.hp; o.hpm = f.hpm; o.est = f.est; o.estm = f.estm; o.desl = f.desl;
+    if(f.npc){ o.npc = true; } else { delete o.npc; }   // NPC: os jogadores veem só o estado de saúde
     var k = pkey(f.portrait);
     if(!k){ o.thumb = ""; o.pk = ""; }
     else if(o.pk !== k){
@@ -924,7 +958,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     return claimLog(e.id, "pendente", "aplicado").then(function(){
       return changeStat(d.ficha, campo, -v).then(function(res){
         var nd = {}; Object.keys(d).forEach(function(k){ nd[k] = d[k]; });
-        nd.antes = res.antes; nd.depois = res.depois; nd.delta = res.depois - res.antes;
+        nd.antes = res.antes; nd.depois = res.depois; nd.delta = res.depois - res.antes; nd.npc = !!info(d.ficha).npc;
         return sb.from("combate_log").update({dados: nd}).eq("id", e.id).then(function(){ logSoon(); return res; });
       }, function(err){
         return sb.from("combate_log").update({estado: "pendente"}).eq("id", e.id).then(function(){ logSoon(); throw err; });
@@ -940,8 +974,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     return claimLog(e.id, "aplicado", "desfeito").then(function(){
       return changeStat(d.ficha, campo, -dl).then(function(res){
         var quem = d.alvo_nome || info(d.ficha).nome || "Personagem", dd = res.depois - res.antes;
-        log(campo === "hp" ? "vida" : "est", "↩️ Desfeito: " + e.texto + " · " + quem + ": " + NOME_K[campo] + " " + res.antes + " → " + res.depois,
-          {ficha: d.ficha, campo: campo, delta: dd, antes: res.antes, depois: res.depois, desfaz: e.id}, "aplicado");
+        log(campo === "hp" ? "vida" : "est", "↩️ Desfeito: " + e.texto + (info(d.ficha).npc ? "" : " · " + quem + ": " + NOME_K[campo] + " " + res.antes + " → " + res.depois),
+          {ficha: d.ficha, campo: campo, delta: dd, antes: res.antes, depois: res.depois, desfaz: e.id, npc: !!info(d.ficha).npc}, "aplicado");
         return res;
       }, function(err){
         return sb.from("combate_log").update({estado: "aplicado"}).eq("id", e.id).then(function(){ logSoon(); throw err; });
@@ -1003,7 +1037,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
           la.appendChild(logBtn("Recusar", "mini", refusePending, e));
         }
       } else if(e.estado === "aplicado"){
-        la.appendChild(el("span", "tag ok", dd.antes !== undefined && dd.depois !== undefined ? "aplicado: " + dd.antes + " → " + dd.depois : "aplicado"));
+        var oculto = !me.master && (dd.npc || (dd.ficha && info(dd.ficha).npc));   // Vida de NPC: os jogadores não veem os números
+        la.appendChild(el("span", "tag ok", !oculto && dd.antes !== undefined && dd.depois !== undefined ? "aplicado: " + dd.antes + " → " + dd.depois : "aplicado"));
         if(me.master && num(dd.delta)){ la.appendChild(logBtn("Desfazer", "mini", undoEntry, e)); }
       } else if(e.estado === "recusado"){ la.appendChild(el("span", "tag no", "recusado")); }
       else if(e.estado === "desfeito"){ la.appendChild(el("span", "tag no", "desfeito")); }
@@ -1104,7 +1139,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var hv = el("span", "hpv"); hv.appendChild(document.createTextNode("Vida ")); hv.appendChild(el("b", "", (i.hp === null || i.hp === undefined ? "—" : i.hp) + "/" + (i.hpm || "—")));
     hv.classList.toggle("low", !!i.hpm && i.hp !== null && i.hp !== undefined && i.hp / i.hpm <= 0.25);
     var ev = el("span"); ev.appendChild(document.createTextNode("EST ")); ev.appendChild(el("b", "", (i.est === null || i.est === undefined ? "—" : i.est) + "/" + (i.estm || "—")));
-    nums.appendChild(hv); nums.appendChild(ev);
+    if(i.npc && !me.master){
+      // NPC para os jogadores: só o estado de saúde, sem números
+      hv.textContent = ""; hv.appendChild(document.createTextNode("Vida ")); hv.appendChild(el("b", "", window.WW_SAUDE(i.hp, i.hpm)));
+      nums.appendChild(hv);
+    } else { nums.appendChild(hv); nums.appendChild(ev); }
+    if(i.npc && me.master){ var nt = el("small", "", "NPC"); nt.style.color = "var(--gold)"; nm.appendChild(nt); }
     if(i.desl){ var dv = el("span"); dv.appendChild(document.createTextNode("Desl ")); dv.appendChild(el("b", "", String(i.desl))); nums.appendChild(dv); }
     who.appendChild(nm); who.appendChild(nums);
     var cs = condsOf(p.cond);
@@ -1291,6 +1331,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     rows.forEach(function(f){
       var o = F[f.id] || {};
       o.nome = f.nome || "Sem nome"; o.owner_id = f.owner_id; o.ownerName = (f.profiles && f.profiles.display_name) || "";
+      o.npc = !!f.npc; o.temp = !!f.temp;
       if(f.portrait !== undefined){ o.portrait = f.portrait || ""; }
       o.desl = deslOf(f);
       if(!busy[f.id]){   // não sobrescreve um valor que o mestre acabou de mudar
@@ -1301,8 +1342,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     });
     return changed;
   }
+  /* Colunas de NPC (npcs.sql). Se ainda não existirem, lê sem elas e o combate funciona como antes. */
+  var semNpc = false;
+  function selFichas(cols, build){
+    return build(sb.from("fichas").select(semNpc ? cols : cols + ",npc,temp")).then(function(r){
+      if(r.error && !semNpc && /npc|temp/.test(r.error.message || "")){ semNpc = true; return build(sb.from("fichas").select(cols)); }
+      return r;
+    });
+  }
   function loadAll(){
-    return sb.from("fichas").select(COLS).order("nome").then(function(r){
+    return selFichas(COLS, function(q){ return q.order("nome"); }).then(function(r){
       if(r.error){ throw r.error; }
       all = r.data; applyF(r.data);
       var ids = {}; all.forEach(function(f){ ids[f.id] = true; });
@@ -1315,7 +1364,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   function refreshStats(){
     if(!C.parts.length || drag){ return; }
     var ids = C.parts.map(function(p){ return p.id; });
-    sb.from("fichas").select("id,nome,owner_id," + STATS + ",profiles(display_name)").in("id", ids).then(function(r){
+    selFichas("id,nome,owner_id," + STATS + ",profiles(display_name)", function(q){ return q.in("id", ids); }).then(function(r){
       if(r.error || !r.data){ return; }
       if(applyF(r.data)){ persist(); }
       stamp(); render();
@@ -1332,17 +1381,29 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var box = $("dlg-list"); box.textContent = "";
     var free = all.filter(function(f){ return !part(f.id); });
     if(!free.length){ box.appendChild(el("p", "empty", "Todas as fichas já estão no combate.")); }
-    var groups = {}, ord = [];
-    free.forEach(function(f){ var k = (f.profiles && f.profiles.display_name) || "Sem jogador"; if(!groups[k]){ groups[k] = []; ord.push(k); } groups[k].push(f); });
+    var groups = {}, ord = [], NPCG = "NPCs";
+    free.forEach(function(f){
+      var k = f.npc ? NPCG : (f.profiles && f.profiles.display_name) || "Sem jogador";
+      if(!groups[k]){ groups[k] = []; ord.push(k); } groups[k].push(f);
+    });
+    ord.sort(function(a, b){ return (a === NPCG) - (b === NPCG); });   // NPCs por último
     ord.forEach(function(k){
       box.appendChild(el("div", "grpn", k));
+      if(k === NPCG){ box.appendChild(el("p", "nfh", "Quantidade maior que 1 cria cópias temporárias (Nome 1, Nome 2…) e deixa a ficha original intacta.")); }
       groups[k].forEach(function(f){
         var lb = el("label", "pick"), cb = el("input"); cb.type = "checkbox"; cb.value = f.id;
-        var tx = el("span"); tx.appendChild(document.createTextNode(f.nome || "Sem nome"));
+        var tx = el("span"); tx.appendChild(document.createTextNode((f.nome || "Sem nome") + (f.temp ? " (temporário)" : "")));
         tx.appendChild(el("small", "", "Vida " + (num(f.hp) === null ? "—" : num(f.hp)) + "/" + (num(f.hpm) || "—")));
         var av = el("span", "av");
         if(f.portrait){ var im = el("img"); im.src = f.portrait; im.alt = ""; av.appendChild(im); } else { av.textContent = initials(f.nome); }
         lb.appendChild(cb); lb.appendChild(av); lb.appendChild(tx);
+        if(f.npc){
+          var qw = el("span", "qty", "×"), qi = el("input"); qi.type = "number"; qi.min = "1"; qi.max = "12"; qi.value = "1";
+          qi.className = "qn"; qi.setAttribute("aria-label", "Quantidade de " + (f.nome || "NPC"));
+          qi.addEventListener("input", function(){ if((parseInt(qi.value, 10) || 1) > 1){ cb.checked = true; } });
+          qi.addEventListener("click", function(ev){ ev.stopPropagation(); });
+          qw.appendChild(qi); lb.appendChild(qw);
+        }
         box.appendChild(lb);
       });
     });
@@ -1351,14 +1412,91 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   });
   function closeDlg(){ if(dlg.close){ dlg.close(); } else { dlg.removeAttribute("open"); } }
   $("dlg-cancel").addEventListener("click", closeDlg);
-  $("dlg-ok").addEventListener("click", function(){
-    var n = 0;
-    document.querySelectorAll("#dlg-list input:checked").forEach(function(cb){
-      if(part(cb.value)){ return; }
-      var c = freeCell(); C.parts.push({id: cb.value, ini: null, x: c.x, y: c.y}); syncInfo(cb.value); n++;
+  function putOnBoard(ids){
+    ids.forEach(function(id){
+      if(part(id)){ return; }
+      var c = freeCell(); C.parts.push({id: id, ini: null, x: c.x, y: c.y}); syncInfo(id);
     });
+  }
+  /* Grava fichas novas de NPC (do mestre) e põe todas no tabuleiro */
+  function insertNpcs(rows){
+    return sb.from("fichas").insert(rows).select("id").then(function(r){
+      if(r.error){ throw r.error; }
+      var ids = (r.data || []).map(function(x){ return x.id; });
+      return loadAll().then(function(){ putOnBoard(ids); persist(); render(); return ids.length; });
+    });
+  }
+  function numbered(nome, i, n){ return n > 1 ? nome + " " + (i + 1) : nome; }
+  $("dlg-ok").addEventListener("click", function(){
+    var n = 0, copies = [], direct = [];
+    document.querySelectorAll("#dlg-list label.pick").forEach(function(lb){
+      var cb = lb.querySelector("input[type=checkbox]"), qi = lb.querySelector("input.qn");
+      if(!cb.checked || part(cb.value)){ return; }
+      var q = qi ? Math.max(1, Math.min(12, parseInt(qi.value, 10) || 1)) : 1;
+      if(q > 1){ copies.push({id: cb.value, q: q}); } else { direct.push(cb.value); }
+    });
+    putOnBoard(direct); n = direct.length;
     closeDlg(); persist(); render();
-    if(n){ say(n + (n === 1 ? " ficha adicionada." : " fichas adicionadas.") + " Arraste no tabuleiro para posicionar.", "ok"); }
+    if(!copies.length){
+      if(n){ say(n + (n === 1 ? " ficha adicionada." : " fichas adicionadas.") + " Arraste no tabuleiro para posicionar.", "ok"); }
+      return;
+    }
+    say("Criando cópias dos NPCs…");
+    sb.from("fichas").select("id,nome,data,portrait").in("id", copies.map(function(c){ return c.id; })).then(function(r){
+      if(r.error){ throw r.error; }
+      var src = {}; (r.data || []).forEach(function(f){ src[f.id] = f; });
+      var rows = [];
+      copies.forEach(function(c){
+        var f = src[c.id]; if(!f){ return; }
+        for(var i = 0; i < c.q; i++){
+          var nome = numbered(f.nome || "NPC", i, c.q), d = f.data ? JSON.parse(JSON.stringify(f.data)) : null;
+          if(d && d.S){ d.S.ident = d.S.ident || {}; d.S.ident.nome = nome; }
+          rows.push({owner_id: me.id, npc: true, temp: true, nome: nome, data: d, portrait: f.portrait || null});
+        }
+      });
+      return insertNpcs(rows);
+    }).then(function(k){
+      say((n + k) + " personagens adicionados (" + k + (k === 1 ? " cópia temporária" : " cópias temporárias") + "). Arraste no tabuleiro para posicionar.", "ok");
+    }).catch(function(e){ say("Erro ao criar as cópias: " + (e && e.message || e), "err"); });
+  });
+
+  /* ---- Mestre: NPC rápido ---- */
+  var dlgN = $("dlg-npc");
+  function closeNpc(){ if(dlgN.close){ dlgN.close(); } else { dlgN.removeAttribute("open"); } }
+  $("add-npc").addEventListener("click", function(){
+    $("nf-msg").textContent = ""; $("nf-ok").disabled = semNpc;
+    if(semNpc){ $("nf-msg").textContent = "Para criar NPCs, rode antes o arquivo npcs.sql no Supabase (veja o PASSO-A-PASSO)."; $("nf-msg").className = "msg err"; }
+    if(dlgN.showModal){ dlgN.showModal(); } else { dlgN.setAttribute("open", ""); }
+    $("nf-nome").focus();
+  });
+  $("nf-cancel").addEventListener("click", closeNpc);
+  function npcData(o){
+    var hpm = Math.max(1, o.vida), estm = Math.max(0, o.est);
+    return {S:{ident:{nome:o.nome, funcao:"NPC", doutrina:"", classe:""}, tecnicas:[], despertar:[], ativas:[], passivas:[],
+        ataques:[{id:1, n:"Ataque", t:"CC", d:"Dano: " + (o.dano || "1d6"), act:"padrao"}],
+        classes:[], apt:{}, poly:"", dmUsed:0, act:{padMax:1, movMax:1, padUsed:0, movUsed:0}},
+      BASE:{fo:0, des:0, agi:Math.max(0, o.desl - 5), eng:0, vig:0, int:0},
+      BONUS:{cc:o.acerto - 5, cd:0, esqv:0, fs:0, tc:0}, SW:{cc:false, cd:false, fs:false, tc:false},
+      seed2:true, uses:{}, nid:100, aw:false, hp:String(hpm), est:String(estm), hpm:hpm, estm:estm};
+  }
+  $("npc-form").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    if(semNpc){ return; }
+    var v = function(id, d){ var x = parseInt($(id).value, 10); return isNaN(x) ? d : x; };
+    var nome = $("nf-nome").value.trim() || "NPC", q = Math.max(1, Math.min(12, v("nf-qtd", 1)));
+    var base = {nome: nome, vida: v("nf-vida", 30), est: v("nf-est", 0), desl: v("nf-desl", 5), acerto: v("nf-acerto", 5), dano: $("nf-dano").value.trim()};
+    var temp = !$("nf-salvar").checked, rows = [];
+    for(var i = 0; i < q; i++){
+      var o = Object.assign({}, base, {nome: numbered(nome, i, q)});
+      rows.push({owner_id: me.id, npc: true, temp: temp, nome: o.nome, data: npcData(o)});
+    }
+    $("nf-ok").disabled = true;
+    insertNpcs(rows).then(function(k){
+      closeNpc(); $("nf-nome").value = ""; $("nf-qtd").value = "1";
+      say(k + (k === 1 ? " NPC criado" : " NPCs criados") + (temp ? (k === 1 ? " (será apagado" : " (serão apagados") + " ao encerrar o combate)" : "") + ". Arraste no tabuleiro para posicionar.", "ok");
+    }, function(e){
+      $("nf-msg").textContent = "Erro ao criar: " + (e && e.message || e); $("nf-msg").className = "msg err";
+    }).then(function(){ $("nf-ok").disabled = false; });
   });
 
   /* ---- Mestre: iniciar e encerrar ---- */
@@ -1378,7 +1516,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     });
   });
   $("end").addEventListener("click", function(){
-    if(!confirm("Encerrar o combate? O tabuleiro, as iniciativas e a rodada serão limpos. As fichas não mudam.")){ return; }
+    var temps = C.parts.map(function(p){ return p.id; }).filter(function(id){ return F[id] && F[id].temp; });
+    if(!confirm("Encerrar o combate? O tabuleiro, as iniciativas e a rodada serão limpos. As fichas não mudam." +
+      (temps.length ? "\n\n" + temps.length + (temps.length === 1 ? " NPC temporário será apagado." : " NPCs temporários serão apagados.") : ""))){ return; }
     var last = {round: C.round, active: ROW.ativo, inicio: ROW.iniciado_em};
     C = blank(); sel = null; movedLocal = {};
     lastSent = JSON.stringify(C);
@@ -1389,6 +1529,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         if(window.WW_LOG){ window.WW_LOG.add(last.inicio, "sistema", "🏁 Combate encerrado na rodada " + last.round, {round: last.round}).then(logSoon, function(){}); }
       }
       ROW.ativo = false; ROW.iniciado_em = null; render(); say("Combate encerrado.");
+      if(temps.length){
+        sb.from("fichas").delete().in("id", temps).eq("temp", true).then(function(d){
+          if(d.error){ say("Combate encerrado, mas os NPCs temporários não foram apagados: " + d.error.message, "err"); return; }
+          temps.forEach(function(id){ delete F[id]; });
+          say("Combate encerrado. " + temps.length + (temps.length === 1 ? " NPC temporário apagado." : " NPCs temporários apagados."), "ok");
+          return loadAll();
+        }).catch(function(){});
+      }
     });
   });
 

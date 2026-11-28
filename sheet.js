@@ -94,6 +94,7 @@ function toast(m){
   clearTimeout(toastT); toastT = setTimeout(function(){ t.hidden = true; }, 5000);
 }
 function canSpend(cost){
+  if(CLOUD.npc){ return true; }   // NPC: sem limite de pontos
   var left = POINTS - spentParts(S.classes).total;
   if(left <= 0){ toast("Limite de " + POINTS + " pontos atingido. Compras bloqueadas: libere pontos antes de comprar mais."); return false; }
   if(cost > left){ toast("Pontos insuficientes: custa " + cost + " e restam " + left + "."); return false; }
@@ -1097,6 +1098,15 @@ function normalizeS(){
 }
 try { loadSaved(CLOUD.data || null); } catch(e){}
 normalizeS();
+/* Ficha nova (sem dados ainda): usa o nome dado na criação, ex.: "Novo NPC" */
+if(!CLOUD.data && CLOUD.nome && !S.ident.nome){ S.ident.nome = CLOUD.nome; }
+/* NPC: sem limite de pontos e com a etiqueta "NPC" */
+if(CLOUD.npc){
+  document.body.classList.add("npc");
+  var npcT = el("span", "npc-tag"); npcT.textContent = "NPC"; npcT.title = "Ficha de NPC: só o mestre vê, sem limite de pontos";
+  var h1n = document.querySelector("h1.ed-id"); if(h1n && h1n.parentNode){ h1n.parentNode.insertBefore(npcT, h1n.nextSibling); }
+  document.title = "NPC – Wanted Warriors";
+}
 
 /* Ficha ao vivo (ficha.html): o estado atual, para juntar com o que mudou em outro lugar,
    e como mostrar uma versão juntada sem recarregar a página. */

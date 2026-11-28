@@ -107,6 +107,11 @@ h2.hrow .btn:hover{background:var(--gold);color:var(--panel)}
       <h2 class="s hrow"><span>Fichas dos jogadores</span><a class="btn" href="combate.html">⚔ Montar combate</a></h2>
       <div id="all"></div>
 
+      <h2 class="s hrow"><span>NPCs</span><button id="new-npc" class="btn" type="button">+ Novo NPC</button></h2>
+      <p class="hint">Só você vê. NPCs podem ser adicionados ao combate quantas vezes quiser (cópias numeradas).</p>
+      <div id="npcs" class="list"></div>
+      <div id="npc-msg" class="msg" role="status" aria-live="polite"></div>
+
       <h2 class="s" id="discord">Discord (bot)</h2>
       <div class="card">
         <p class="hint">Escolha os canais onde o bot publica. Cole o <b>link do canal</b> (botão direito no canal → <i>Copiar link</i>) ou o ID. Pode usar o mesmo canal para mais de uma coisa; deixe vazio para não usar.</p>
@@ -125,7 +130,7 @@ h2.hrow .btn:hover{background:var(--gold);color:var(--panel)}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="common.js?v=6"></script>
+<script src="common.js?v=7"></script>
 <script>
 (function(){
   function $(id){ return document.getElementById(id); }
@@ -230,6 +235,7 @@ h2.hrow .btn:hover{background:var(--gold);color:var(--panel)}
   }
   function card(f, showOwner){
     var d = el("div", "item"), n = el("div", "nm", f.nome || "Sem nome");
+    if(f.temp){ var tg = el("span", "badge", "temporário"); tg.title = "Criado no combate; é apagado quando o combate for encerrado"; n.appendChild(tg); }
     var meta = el("div", "meta", "Editada em " + fmtDate(f.updated_at));
     var a = el("a", "btn", "Abrir"); a.href = "ficha.html?id=" + encodeURIComponent(f.id);
     var x = el("button", "dng", "Excluir"); x.type = "button";
@@ -251,13 +257,27 @@ h2.hrow .btn:hover{background:var(--gold);color:var(--panel)}
     d.appendChild(box); d.appendChild(a); d.appendChild(x);
     return d;
   }
-  var me = null;
+  var me = null, semNpc = false;
+  /* Lê as fichas com as colunas de NPC; se o npcs.sql ainda não foi rodado, lê sem elas */
+  function fetchFichas(){
+    var base = LIVE_COLS + ",owner_id,profiles(display_name)";
+    function q(c){ return sb.from("fichas").select(c).order("updated_at", {ascending: false}); }
+    return q(semNpc ? base : base + ",npc,temp").then(function(r){
+      if(r.error && !semNpc && /npc|temp/.test(r.error.message || "")){ semNpc = true; return q(base); }
+      return r;
+    });
+  }
   function load(){
-    sb.from("fichas").select(LIVE_COLS + ",owner_id,profiles(display_name)").order("updated_at", {ascending: false}).then(function(r){
+    fetchFichas().then(function(r){
       if(r.error){ say("amsg", "Erro ao carregar as fichas: " + r.error.message, "err"); return; }
-      var mine = $("mine"), all = $("all"); mine.textContent = ""; all.textContent = ""; live = {};
-      var mineRows = r.data.filter(function(f){ return f.owner_id === me.id; });
-      var others = r.data.filter(function(f){ return f.owner_id !== me.id; });
+      var mine = $("mine"), all = $("all"), npcs = $("npcs"); mine.textContent = ""; all.textContent = ""; npcs.textContent = ""; live = {};
+      var mineRows = r.data.filter(function(f){ return f.owner_id === me.id && !f.npc; });
+      var others = r.data.filter(function(f){ return f.owner_id !== me.id && !f.npc; });
+      var npcRows = r.data.filter(function(f){ return f.npc; });
+      $("new-npc").disabled = semNpc;
+      if(semNpc){ say("npc-msg", "Para criar NPCs, rode o arquivo npcs.sql no SQL Editor do Supabase (veja o PASSO-A-PASSO)."); }
+      else if(!npcRows.length){ npcs.appendChild(el("p", "empty", "Nenhum NPC ainda. Clique em “+ Novo NPC”, ou crie um NPC rápido na página do combate.")); }
+      npcRows.forEach(function(f){ npcs.appendChild(card(f, true)); });
       if(!mineRows.length){ mine.appendChild(el("p", "empty", "Você ainda não tem fichas. Clique em “Nova ficha”.")); }
       mineRows.forEach(function(f){ mine.appendChild(card(f)); });
       $("all-wrap").hidden = !me.master;
@@ -281,6 +301,14 @@ h2.hrow .btn:hover{background:var(--gold);color:var(--panel)}
     sb.from("fichas").insert({owner_id: me.id}).select("id").single().then(function(r){
       $("new").disabled = false;
       if(r.error){ say("amsg", "Erro ao criar a ficha: " + r.error.message, "err"); return; }
+      location.href = "ficha.html?id=" + encodeURIComponent(r.data.id);
+    });
+  });
+  $("new-npc").addEventListener("click", function(){
+    $("new-npc").disabled = true; say("npc-msg", "Criando NPC…");
+    sb.from("fichas").insert({owner_id: me.id, npc: true, nome: "Novo NPC"}).select("id").single().then(function(r){
+      $("new-npc").disabled = false;
+      if(r.error){ say("npc-msg", "Erro ao criar o NPC: " + r.error.message, "err"); return; }
       location.href = "ficha.html?id=" + encodeURIComponent(r.data.id);
     });
   });

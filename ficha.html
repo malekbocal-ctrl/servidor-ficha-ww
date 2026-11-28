@@ -55,6 +55,8 @@ h2{font-size:1.5rem;color:var(--red);margin:24px 0 10px;padding-bottom:6px;borde
 header{border:2px solid var(--ink);padding:20px 22px;background:var(--panel);position:relative}
 header::after{content:"";position:absolute;inset:5px;border:1px solid var(--line);pointer-events:none}
 body.awake header{border-color:var(--red)}
+body.npc #pts{display:none}
+.npc-tag{display:inline-block;font-size:.8rem;font-weight:700;padding:1px 10px;border:1px solid var(--gold);color:var(--gold);border-radius:999px;vertical-align:middle;margin-left:8px;font-family:"Alegreya Sans",system-ui,sans-serif;letter-spacing:normal}
 .id{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:12px;color:var(--muted)}
 .id b{color:var(--ink);font-weight:700}
 .tag{color:var(--red);font-weight:700}
@@ -526,7 +528,7 @@ body:not(.play) .item.awake .use{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="common.js?v=6"></script>
+<script src="common.js?v=7"></script>
 <script>
 (function(){
   var msg = document.getElementById("boot-msg"), main = document.getElementById("sheet-main");
@@ -536,7 +538,11 @@ body:not(.play) .item.awake .use{display:none}
   if(!id){ location.replace("index.html"); return; }
   sb.auth.getSession().then(function(r){
     if(!r.data.session){ location.replace("index.html"); return null; }
-    return sb.from("fichas").select("id,data,portrait,nome,updated_at").eq("id", id).maybeSingle();
+    // com as colunas de NPC; se o npcs.sql ainda não foi rodado, lê sem elas
+    var cols = "id,data,portrait,nome,updated_at";
+    return sb.from("fichas").select(cols + ",npc").eq("id", id).maybeSingle().then(function(x){
+      return x.error && /npc/.test(x.error.message || "") ? sb.from("fichas").select(cols).eq("id", id).maybeSingle() : x;
+    });
   }).then(function(r){
     if(!r){ return; }
     if(r.error){ fail("Não foi possível carregar a ficha: " + r.error.message); return; }
@@ -604,6 +610,7 @@ body:not(.play) .item.awake .use{display:none}
     function flush(){ clearTimeout(timer); timer = null; return enqueue(send); }
     window.CLOUD = {
       id: id, data: r.data.data, portrait: portrait, armed: false,
+      npc: !!r.data.npc, nome: r.data.nome || "",
       snapshot: null,   // sheet.js: estado atual da ficha
       apply: null,      // sheet.js: mostra na tela uma versão juntada
       onPortrait: null, // sheet.js: a imagem mudou em outro lugar
@@ -661,7 +668,7 @@ body:not(.play) .item.awake .use{display:none}
       });
     }, 5000);
     var s = document.createElement("script");
-    s.src = "sheet.js?v=12";
+    s.src = "sheet.js?v=13";
     s.onload = function(){ window.CLOUD.armed = true; msg.hidden = true; main.classList.remove("loading"); say("Salvo na nuvem ✓", "ok"); };
     s.onerror = function(){ fail("Não foi possível carregar o arquivo sheet.js."); };
     document.body.appendChild(s);
