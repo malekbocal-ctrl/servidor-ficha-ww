@@ -1127,10 +1127,41 @@ CLOUD.apply = function(sv){
     var k = e.getAttribute("data-k"), v = S.ident[k] !== undefined ? S.ident[k] : DEF.ident[k];
     if(document.activeElement !== e && e.textContent !== v){ e.textContent = v; }
   });
-  refreshUI(); rollAtkLabels();
+  refreshUI(); rollAtkLabels(); updEmb();
   if(wasAw && !awakened){ stopAwakeMusic(); }
   stSchedule();
 };
+
+/* Emblema do bando (3 ícones no cabeçalho): o escolhido brilha, os outros ficam apagados.
+   Clicar de novo no escolhido tira a escolha. Fica salvo em S.ident.emblema. */
+var EMBLEMAS = ["chapeu", "banana", "bode"];
+function updEmb(){
+  var box = document.getElementById("emb"); if(!box){ return; }
+  var v = EMBLEMAS.indexOf(S.ident.emblema) > -1 ? S.ident.emblema : "";
+  box.classList.toggle("has", !!v);
+  box.querySelectorAll(".em").forEach(function(b){
+    var on = b.getAttribute("data-e") === v;
+    b.setAttribute("aria-checked", on ? "true" : "false");
+    b.tabIndex = (v ? on : b === box.querySelector(".em")) ? 0 : -1;   // um só ponto de Tab no grupo
+  });
+}
+(function(){
+  var box = document.getElementById("emb"); if(!box){ return; }
+  var bs = Array.prototype.slice.call(box.querySelectorAll(".em"));
+  bs.forEach(function(b, i){
+    b.addEventListener("click", function(){
+      var e = b.getAttribute("data-e");
+      S.ident.emblema = S.ident.emblema === e ? "" : e;
+      updEmb(); save(); stSchedule();
+    });
+    b.addEventListener("keydown", function(ev){   // setas andam entre os ícones, como num grupo de opções
+      var d = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : ev.key === "ArrowLeft" || ev.key === "ArrowUp" ? -1 : 0;
+      if(!d){ return; }
+      ev.preventDefault(); bs[(i + d + bs.length) % bs.length].focus();
+    });
+  });
+  updEmb();
+})();
 
 document.querySelectorAll(".ed-id").forEach(function(e){
   var k = e.getAttribute("data-k");

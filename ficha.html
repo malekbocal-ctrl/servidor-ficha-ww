@@ -321,6 +321,19 @@ body.play .item.awake .use.on{background:var(--red);border-color:var(--red);colo
 .mute-btn:hover{filter:brightness(1.15)}
 .mute-btn:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 @media print{.mute-btn{display:none}}
+/* Emblemas do bando: o brilho (drop-shadow) segue o contorno do desenho, não o quadrado da imagem */
+.emb{display:flex;align-items:center;gap:14px;margin-top:14px;--glow:#ffd25e}
+.em{flex:none;display:flex;align-items:center;justify-content:center;height:64px;min-width:56px;padding:4px;background:none;border:0;cursor:pointer;
+  transition:filter .2s ease,opacity .2s ease,transform .2s ease}
+.em img{display:block;height:56px;width:auto;pointer-events:none;-webkit-user-drag:none}
+.em .ge{font-size:46px;line-height:1;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
+.emb.has .em{opacity:.35;filter:grayscale(.9) brightness(.75)}
+.em:hover,.em:focus-visible,.emb.has .em:hover,.emb.has .em:focus-visible{opacity:1;filter:drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 9px var(--glow));transform:scale(1.06)}
+.em[aria-checked="true"],.emb.has .em[aria-checked="true"]{opacity:1;filter:drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 10px var(--glow)) drop-shadow(0 0 18px var(--glow))}
+.em:focus{outline:none}
+.em:focus-visible{outline:1px dashed var(--muted);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.em{transition:none}.em:hover{transform:none}}
+@media print{.emb .em{filter:none!important;opacity:1!important}.emb.has .em:not([aria-checked="true"]),.emb:not(.has){display:none}}
 body:not(.play) .item.awake .use{display:none}
 </style>
 </head>
@@ -422,6 +435,11 @@ body:not(.play) .item.awake .use{display:none}
         <span>Classe: <b class="ed-id" data-k="classe" data-ph="classe"></b></span>
         <span>Deslocamento: <b id="desl">5</b></span>
         <span id="awake-tag" class="tag" hidden>Despertado</span>
+      </div>
+      <div class="emb" id="emb" role="radiogroup" aria-label="Emblema do bando">
+        <button class="em" type="button" role="radio" aria-checked="false" data-e="chapeu" title="Caveira de chapéu e penas"><img src="emblemas/chapeu.webp" alt="Caveira de chapéu e penas"></button>
+        <button class="em" type="button" role="radio" aria-checked="false" data-e="banana" title="Caveira de bananas"><img src="emblemas/banana.webp" alt="Caveira de bananas"></button>
+        <button class="em" type="button" role="radio" aria-checked="false" data-e="bode" title="Bode" aria-label="Bode"><span class="ge" aria-hidden="true">🐐</span></button>
       </div>
       <div class="pts" id="pts">
         <div class="pts-main"><b id="pts-left">120</b><span>pontos restantes</span></div>
@@ -668,7 +686,7 @@ body:not(.play) .item.awake .use{display:none}
       });
     }, 5000);
     var s = document.createElement("script");
-    s.src = "sheet.js?v=13";
+    s.src = "sheet.js?v=14";
     s.onload = function(){ window.CLOUD.armed = true; msg.hidden = true; main.classList.remove("loading"); say("Salvo na nuvem ✓", "ok"); };
     s.onerror = function(){ fail("Não foi possível carregar o arquivo sheet.js."); };
     document.body.appendChild(s);
