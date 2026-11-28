@@ -97,6 +97,9 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
 .obt .tn{display:flex;align-items:center;gap:8px}
 .obt .tn img{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;background:var(--bg)}
 .obt .out{color:var(--gold)}
+.obt .lk{display:block;margin-top:3px;font-size:.78rem;color:var(--muted)}
+.obt .lk.auto{color:var(--fillb)}
+.obt .lk.man{color:var(--sea)}
 .obt select{width:100%}
 .ob .obk{display:flex;align-items:center;gap:8px;font-size:.9rem}
 .ob .obk input{width:18px;height:18px;accent-color:var(--sea)}
@@ -1708,8 +1711,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   var OB = null, dlgO = $("dlg-ob");
   function obSay(t, c){ $("ob-msg").textContent = t || ""; $("ob-msg").className = "msg" + (c ? " " + c : ""); }
   function closeOb(){ if(dlgO.close){ dlgO.close(); } else { dlgO.removeAttribute("open"); } }
-  function normName(s){ return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
-  function baseName(s){ return normName(s).replace(/\s*\d+$/, ""); }
+  /* Chave para comparar nomes: sem acentos, sem maiúsculas, sem pontuação e sem espaços.
+     Ex.: "Rocks D. Jyn", "rocks d jyn" e "Rócks D.Jyn" dão todos "rocksdjyn". */
+  function normName(s){ return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ""); }
+  function baseName(s){ return String(s || "").replace(/[\s._#-]*\d+\s*$/, ""); }   // "Goblin 2" → "Goblin"
   $("ob-open").addEventListener("click", function(){
     OB = null; $("ob-prev").hidden = true; $("ob-ok").disabled = true; obSay("");
     if(dlgO.showModal){ dlgO.showModal(); } else { dlgO.setAttribute("open", ""); }
@@ -1731,16 +1736,73 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     o.grade = o.grade || {};
     return o;
   }
-  /* Escolha padrão de cada token: ficha com o mesmo nome; NPC salvo com o mesmo nome (sem o número) vira cópia; senão, NPC rápido */
-  function obDefault(t){
-    if(t.visivel === false){ return "ignorar"; }
-    var n = normName(t.nome), b = baseName(t.nome);
-    var f = all.filter(function(x){ return !x.npc && normName(x.nome) === n; })[0];
-    if(f){ return "f:" + f.id; }
-    var npc = all.filter(function(x){ return x.npc && !x.temp && (normName(x.nome) === n || normName(x.nome) === b); })[0];
-    if(npc){ return "c:" + npc.id; }
-    return "npc";
+  /* Link automático de cada token (usados: fichas já ligadas a outro token desta cena):
+     1. ficha com o mesmo nome (de jogador ou NPC salvo) → liga o token a essa ficha; a imagem da ficha não muda;
+     2. mesmo nome, mas a ficha já foi ligada a outro token: se for NPC, vira cópia; se for de jogador, Ignorar;
+     3. NPC salvo com o nome sem o número ("Goblin 2" → "Goblin") → cópia temporária;
+     4. parte do nome numa só ficha (ver obParcial);
+     5. senão, NPC rápido. Token oculto no Owlbear começa como Ignorar. */
+  function obDefault(t, usados){
+    if(t.visivel === false){ return {v: "ignorar", why: "oculto no Owlbear"}; }
+    var n = normName(t.nome), b = normName(baseName(t.nome));
+    // fichas fixas + temporárias que já estão no tabuleiro (importar a mesma cena de novo só move as peças)
+    var fixas = all.filter(function(x){ return !x.temp || part(x.id); });
+    var iguais = fixas.filter(function(x){ return n && normName(x.nome) === n; });
+    var livre = iguais.filter(function(x){ return !usados[x.id]; })[0];
+    if(livre){
+      usados[livre.id] = true;
+      return {v: "f:" + livre.id, why: "🔗 automático: nome igual ao da ficha" + (iguais.length > 1 ? " (há " + iguais.length + " fichas com esse nome; confira)" : "")};
+    }
+    var npcIgual = iguais.filter(function(x){ return x.npc && !x.temp; })[0];
+    var npcBase = npcIgual || (b && b !== n ? fixas.filter(function(x){ return x.npc && !x.temp && normName(x.nome) === b; })[0] : null);
+    if(npcBase){ return obCopiaNpc(npcBase, fixas, usados, npcIgual ? "cópia: o NPC já está ligado a outro token" : "cópia do NPC " + (npcBase.nome || "")); }
+    if(iguais.length){ return {v: "ignorar", why: "a ficha já está ligada a outro token"}; }
+    return {v: "npc", why: "nenhuma ficha com esse nome", sem: true};
   }
+  // NPC salvo que já tem token: reaproveita uma cópia livre no tabuleiro ("Marinheiro 2") ou cria outra cópia
+  function obCopiaNpc(npc, fixas, usados, why){
+    var nb = normName(npc.nome);
+    var copia = fixas.filter(function(x){ return x.temp && !usados[x.id] && normName(baseName(x.nome)) === nb; })[0];
+    if(copia){ usados[copia.id] = true; return {v: "f:" + copia.id, why: "🔗 automático: cópia já no tabuleiro (" + (copia.nome || "") + ")"}; }
+    return {v: "c:" + npc.id, why: why};
+  }
+  function nameWords(s){ return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); }
+  /* Parte do nome: todas as palavras do token aparecem no nome de UMA só ficha ("jyn" → "Rocks D. Jyn").
+     Se aparecem em duas ou mais fichas (ex.: "D."), não liga a nenhuma. Cópias temporárias não contam
+     (são do mesmo NPC). Também tenta sem o número do fim ("Jyn 2" → "jyn"). */
+  function obParcial(t, usados){
+    var listas = [nameWords(t.nome)], semNum = nameWords(baseName(t.nome));
+    if(semNum.join(" ") !== listas[0].join(" ")){ listas.push(semNum); }
+    var fixas = all.filter(function(x){ return !x.temp || part(x.id); });
+    for(var i = 0; i < listas.length; i++){
+      var tw = listas[i];
+      if(!tw.length){ continue; }
+      var cand = all.filter(function(x){
+        if(x.temp){ return false; }
+        var w = nameWords(x.nome);
+        return tw.every(function(p){ return w.indexOf(p) >= 0; });
+      });
+      if(!cand.length){ continue; }
+      if(cand.length > 1){
+        return {v: "ignorar", why: "parte do nome bate com " + cand.length + " fichas (" + cand.slice(0, 3).map(function(x){ return x.nome; }).join(", ") + (cand.length > 3 ? "…" : "") + "): escolha à mão"};
+      }
+      if(tw.join("").length < 3){ continue; } // "D", "Jo": curto demais para ligar sozinho
+      var x = cand[0], q = "parte do nome (" + (x.nome || "") + ")";
+      if(!usados[x.id]){ usados[x.id] = true; return {v: "f:" + x.id, why: "🔗 automático: " + q}; }
+      if(x.npc){ return obCopiaNpc(x, fixas, usados, "cópia do NPC " + (x.nome || "") + ": " + q); }
+      return {v: "ignorar", why: "a ficha " + (x.nome || "") + " já está ligada a outro token"};
+    }
+    return null;
+  }
+  // nomes inteiros primeiro (para um "jyn" não tomar a ficha de um token "Rocks D. Jyn"), depois partes do nome
+  function obAutos(tokens){
+    var usados = {};
+    var r = tokens.map(function(t){ return obDefault(t, usados); });
+    tokens.forEach(function(t, i){ if(r[i].sem){ r[i] = obParcial(t, usados) || r[i]; } });
+    return r;
+  }
+  function obOptLabel(x){ return (x.nome || "Sem nome") + ((!x.npc && x.profiles && x.profiles.display_name) ? " (" + x.profiles.display_name + ")" : ""); }
+  function obSort(a, b){ return obOptLabel(a).localeCompare(obOptLabel(b), "pt-BR", {sensitivity: "base"}); }
   function obRead(){
     obSay("");
     try { OB = obParse($("ob-txt").value); } catch(e){ OB = null; $("ob-prev").hidden = true; $("ob-ok").disabled = true; obSay("Erro: " + e.message, "err"); return; }
@@ -1753,19 +1815,34 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     });
     ms.value = String(best);
     var tb = $("ob-list"); tb.textContent = "";
-    var players = all.filter(function(x){ return !x.npc; }), npcs = all.filter(function(x){ return x.npc && !x.temp; });
+    var players = all.filter(function(x){ return !x.npc; }).sort(obSort), npcs = all.filter(function(x){ return x.npc && !x.temp; }).sort(obSort);
+    var temps = all.filter(function(x){ return x.temp && part(x.id); }).sort(obSort);
+    var autos = obAutos(OB.tokens);
     OB.tokens.forEach(function(t, i){
       var tr = el("tr"), td1 = el("td"), tn = el("div", "tn"), im = el("img");
       im.alt = ""; im.src = t.url || ""; im.referrerPolicy = "no-referrer"; im.onerror = function(){ im.style.visibility = "hidden"; };
       tn.appendChild(im); tn.appendChild(document.createTextNode((t.nome || "Token") + (t.visivel === false ? " (oculto)" : ""))); td1.appendChild(tn);
       var td2 = el("td", "cell"), td3 = el("td"), sl = el("select"); sl.setAttribute("data-i", String(i));
       sl.setAttribute("aria-label", "O que o token " + (t.nome || "") + " vira");
-      sl.appendChild(new Option("NPC rápido temporário (com a imagem do token)", "npc"));
-      if(npcs.length){ var g1 = el("optgroup"); g1.label = "Cópia temporária de um NPC"; npcs.forEach(function(x){ g1.appendChild(new Option(x.nome || "NPC", "c:" + x.id)); }); sl.appendChild(g1); }
-      if(players.length){ var g2 = el("optgroup"); g2.label = "Ficha"; players.forEach(function(x){ g2.appendChild(new Option((x.nome || "Sem nome") + ((x.profiles && x.profiles.display_name) ? " (" + x.profiles.display_name + ")" : ""), "f:" + x.id)); }); sl.appendChild(g2); }
-      sl.appendChild(new Option("Ignorar", "ignorar"));
-      sl.value = obDefault(t);
-      td3.appendChild(sl);
+      // link manual: o mestre pode ligar o token a qualquer ficha existente
+      if(players.length){ var g2 = el("optgroup"); g2.label = "Ligar à ficha de um jogador"; players.forEach(function(x){ g2.appendChild(new Option(obOptLabel(x), "f:" + x.id)); }); sl.appendChild(g2); }
+      if(npcs.length){
+        var g3 = el("optgroup"); g3.label = "Ligar a um NPC salvo (a própria ficha)"; npcs.forEach(function(x){ g3.appendChild(new Option(obOptLabel(x), "f:" + x.id)); }); sl.appendChild(g3);
+        var g1 = el("optgroup"); g1.label = "Cópia temporária de um NPC"; npcs.forEach(function(x){ g1.appendChild(new Option("Cópia de " + obOptLabel(x), "c:" + x.id)); }); sl.appendChild(g1);
+      }
+      if(temps.length){ var g5 = el("optgroup"); g5.label = "Ligar a um NPC temporário do tabuleiro"; temps.forEach(function(x){ g5.appendChild(new Option(obOptLabel(x), "f:" + x.id)); }); sl.appendChild(g5); }
+      var g4 = el("optgroup"); g4.label = "Outros";
+      g4.appendChild(new Option("Criar NPC rápido temporário (com a imagem do token)", "npc"));
+      g4.appendChild(new Option("Ignorar", "ignorar"));
+      sl.appendChild(g4);
+      var auto = autos[i], lk = el("small", "lk" + (auto.v.indexOf("f:") === 0 ? " auto" : ""), auto.why);
+      sl.value = auto.v; sl.setAttribute("data-auto", auto.v);
+      sl.addEventListener("change", function(){
+        var manual = sl.value !== sl.getAttribute("data-auto");
+        lk.textContent = manual ? "✋ escolhido à mão" : auto.why;
+        lk.className = "lk" + (manual ? " man" : (auto.v.indexOf("f:") === 0 ? " auto" : ""));
+      });
+      td3.appendChild(sl); td3.appendChild(lk);
       tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tb.appendChild(tr);
     });
     obOrigin(); obCells();
