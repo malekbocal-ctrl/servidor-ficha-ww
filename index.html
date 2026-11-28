@@ -275,7 +275,7 @@ h2.hrow .btn:hover{background:var(--gold);color:var(--panel)}
   }
   function card(f, showOwner, ownerName){
     var d = el("div", "item"), n = el("div", "nm", f.nome || "Sem nome");
-    if(f.temp){ var tg = el("span", "badge", "temporário"); tg.title = "Criado no combate; é apagado quando o combate for encerrado"; n.appendChild(tg); }
+    if(f.temp){ var tg = el("span", "badge", "temporário"); tg.title = "Criado no combate; é apagado quando o combate for encerrado (use Guardar para manter)"; n.appendChild(tg); }
     var meta = el("div", "meta", "Editada em " + fmtDate(f.updated_at));
     if(ownerName){ meta.textContent = " · Editada em " + fmtDate(f.updated_at); meta.insertBefore(el("span", "own", ownerName), meta.firstChild); }
     var a = el("a", "btn", "Abrir"); a.href = "ficha.html?id=" + encodeURIComponent(f.id);
@@ -287,6 +287,20 @@ h2.hrow .btn:hover{background:var(--gold);color:var(--panel)}
         if(r.error){ say("amsg", "Erro ao excluir: " + r.error.message, "err"); } else { load(); }
       });
     });
+    // NPC temporário: "Guardar" tira a marca de temporário, e ele não é mais apagado ao encerrar o combate
+    var g = null;
+    if(f.temp && me && me.master){
+      g = el("button", "", "Guardar"); g.type = "button";
+      g.title = "Manter este NPC na lista: ele não será apagado quando o combate for encerrado";
+      g.setAttribute("aria-label", "Guardar o NPC " + (f.nome || "sem nome"));
+      g.addEventListener("click", function(){
+        g.disabled = true;
+        sb.from("fichas").update({temp: false}).eq("id", f.id).then(function(r){
+          if(r.error){ g.disabled = false; say("amsg", "Erro ao guardar: " + r.error.message, "err"); }
+          else { say("amsg", "NPC \"" + (f.nome || "Sem nome") + "\" guardado: não será apagado ao encerrar o combate.", "ok"); load(); }
+        });
+      });
+    }
     var box = el("div"); box.style.flex = "1"; box.style.minWidth = "0"; box.appendChild(n);
     if(showOwner){
       var st = el("div", "stats"), hpE = el("span", "stat hp"), enE = el("span", "stat en");
@@ -295,7 +309,7 @@ h2.hrow .btn:hover{background:var(--gold);color:var(--panel)}
       setStats(f);
     }
     box.appendChild(meta);
-    d.appendChild(box); d.appendChild(a); d.appendChild(x);
+    d.appendChild(box); if(g){ d.appendChild(g); } d.appendChild(a); d.appendChild(x);
     return d;
   }
   var me = null, semNpc = false;

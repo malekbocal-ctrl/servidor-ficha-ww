@@ -2035,10 +2035,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         order().map(function(p){ return (info(p.id).nome || "Personagem") + (p.ini === null ? "" : " (" + p.ini + ")"); }).join(", "), {});
     });
   });
+  /* Encerrar apaga TODOS os NPCs temporários (temp = true), estejam ou não no tabuleiro: os que saíram da mesa
+     no meio do combate e os que sobraram de combates anteriores também. NPC guardado (temp = false) fica. */
   $("end").addEventListener("click", function(){
-    var temps = C.parts.map(function(p){ return p.id; }).filter(function(id){ return F[id] && F[id].temp; });
+    var temps = all.filter(function(f){ return f.temp; }).map(function(f){ return f.id; });
     if(!confirm("Encerrar o combate? O tabuleiro, as iniciativas e a rodada serão limpos. As fichas não mudam." +
-      (temps.length ? "\n\n" + temps.length + (temps.length === 1 ? " NPC temporário será apagado." : " NPCs temporários serão apagados.") : ""))){ return; }
+      (temps.length ? "\n\n" + temps.length + (temps.length === 1 ? " NPC temporário será apagado" : " NPCs temporários serão apagados") +
+        " (todos os que não foram guardados): " + all.filter(function(f){ return f.temp; }).map(function(f){ return f.nome; }).slice(0, 12).join(", ") + (temps.length > 12 ? "…" : "") +
+        ".\nPara manter um deles, use “Guardar” na lista de NPCs, na tela de Fichas, antes de encerrar." : ""))){ return; }
     var last = {round: C.round, active: ROW.ativo, inicio: ROW.iniciado_em};
     var keepBg = C.bg || null;
     C = blank(); C.bg = keepBg; sel = null; movedLocal = {};   // o mapa continua para o próximo combate
@@ -2050,14 +2054,15 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         if(window.WW_LOG){ window.WW_LOG.add(last.inicio, "sistema", "🏁 Combate encerrado na rodada " + last.round, {round: last.round}).then(logSoon, function(){}); }
       }
       ROW.ativo = false; ROW.iniciado_em = null; render(); say("Combate encerrado.");
-      if(temps.length){
-        sb.from("fichas").delete().in("id", temps).eq("temp", true).then(function(d){
-          if(d.error){ say("Combate encerrado, mas os NPCs temporários não foram apagados: " + d.error.message, "err"); return; }
-          temps.forEach(function(id){ delete F[id]; });
-          say("Combate encerrado. " + temps.length + (temps.length === 1 ? " NPC temporário apagado." : " NPCs temporários apagados."), "ok");
-          return loadAll();
-        }).catch(function(){});
-      }
+      if(semNpc){ return; }
+      // apaga no banco todos os temporários, inclusive algum criado depois que esta tela carregou a lista
+      sb.from("fichas").delete().eq("temp", true).eq("npc", true).select("id").then(function(d){
+        if(d.error){ say("Combate encerrado, mas os NPCs temporários não foram apagados: " + d.error.message, "err"); return; }
+        var n = (d.data || []).length;
+        (d.data || []).forEach(function(x){ delete F[x.id]; });
+        if(n){ say("Combate encerrado. " + n + (n === 1 ? " NPC temporário apagado." : " NPCs temporários apagados."), "ok"); }
+        return loadAll();
+      }).catch(function(){});
     });
   });
 
