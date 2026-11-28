@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exportar cena – Wanted Warriors</title>
+<style>
+  :root{color-scheme:dark;--ink:#e6edf2;--muted:#93a5b4;--line:#3a5168;--sea:#58b4d1;--red:#e2655b;--ok:#7bc47f}
+  *{box-sizing:border-box}
+  body{margin:0;padding:14px;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:transparent}
+  h1{margin:0 0 4px;font-size:1rem}
+  p{margin:0 0 10px;color:var(--muted);font-size:.88rem}
+  button{font:inherit;font-weight:700;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:#1c3346;color:var(--ink);cursor:pointer}
+  button.pri{background:var(--sea);border-color:var(--sea);color:#0e1a26}
+  button:disabled{opacity:.5;cursor:default}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  textarea{width:100%;height:150px;font:12px/1.35 ui-monospace,Consolas,monospace;color:var(--ink);background:#0e1a26;border:1px solid var(--line);border-radius:6px;padding:6px;resize:vertical}
+  #st{min-height:1.4em;font-size:.88rem}
+  #st.ok{color:var(--ok)} #st.err{color:var(--red)}
+  ul{margin:4px 0 8px;padding-left:18px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+  <h1>Exportar para o Wanted Warriors</h1>
+  <p>Gera um arquivo com o mapa, a grade e os tokens desta cena. No site, abra o <b>Combate</b> → <b>🗺 Fundo</b> → <b>Importar do Owlbear</b>.</p>
+  <div class="row"><button id="go" class="pri" type="button" disabled>Exportar cena</button></div>
+  <div id="st" role="status" aria-live="polite">Conectando ao Owlbear…</div>
+  <ul id="resumo" hidden></ul>
+  <div id="out" hidden>
+    <div class="row">
+      <button id="copy" type="button">Copiar</button>
+      <button id="down" type="button">Baixar arquivo</button>
+    </div>
+    <textarea id="txt" readonly aria-label="Conteúdo exportado"></textarea>
+    <p>Se os botões não funcionarem aqui, clique no texto, aperte Ctrl+A e Ctrl+C e cole no site.</p>
+  </div>
+<script type="module">
+import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
+import { montarCena, CAMADAS_TOKEN } from "./cena.js";
+
+const $ = (id) => document.getElementById(id);
+function say(t, c) { $("st").textContent = t; $("st").className = c || ""; }
+
+async function pronto() {
+  const ok = await OBR.scene.isReady();
+  $("go").disabled = !ok;
+  say(ok ? "Pronto. Abra a cena que quer exportar e clique em Exportar cena." : "Abra uma cena no Owlbear para exportar.");
+}
+
+async function exportar() {
+  $("go").disabled = true; say("Lendo a cena…");
+  try {
+    const [itens, dpi, tipo] = await Promise.all([OBR.scene.items.getItems(), OBR.scene.grid.getDpi(), OBR.scene.grid.getType()]);
+    let escala = "";
+    try { const s = await OBR.scene.grid.getScale(); escala = (s && (s.raw || s)) + ""; } catch (e) {}
+    // caixa exata de cada imagem (mapa e tokens), quando o Owlbear informa
+    const alvo = itens.filter((it) => it.type === "IMAGE" && (it.layer === "MAP" || CAMADAS_TOKEN.includes(it.layer)));
+    const caixas = {};
+    await Promise.all(alvo.map(async (it) => {
+      try { caixas[it.id] = await OBR.scene.items.getItemBounds([it.id]); } catch (e) {}
+    }));
+    const cena = montarCena(itens, { dpi, tipo, escala }, caixas);
+    const txt = JSON.stringify(cena);
+    $("txt").value = txt; $("out").hidden = false;
+    const r = $("resumo"); r.textContent = ""; r.hidden = false;
+    [cena.mapas.length + (cena.mapas.length === 1 ? " mapa" : " mapas"),
+     cena.tokens.length + (cena.tokens.length === 1 ? " token" : " tokens"),
+     "grade: " + tipo + (escala ? " · " + escala : "")].forEach((t) => { const li = document.createElement("li"); li.textContent = t; r.appendChild(li); });
+    if (tipo !== "SQUARE") { say("Exportado, mas a grade desta cena não é quadrada: as posições vão ficar aproximadas.", "err"); }
+    else { say("Exportado ✓ Copie ou baixe e importe no site.", "ok"); }
+  } catch (e) {
+    say("Erro ao ler a cena: " + (e && e.message || e), "err");
+  }
+  $("go").disabled = false;
+}
+
+$("go").addEventListener("click", exportar);
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("txt").value); say("Copiado ✓ Agora cole no site.", "ok"); }
+  catch (e) {
+    $("txt").focus(); $("txt").select();
+    try { document.execCommand("copy"); say("Copiado ✓ Agora cole no site.", "ok"); }
+    catch (e2) { say("O Owlbear não deixou copiar. Use Ctrl+C no texto selecionado.", "err"); }
+  }
+});
+$("down").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([$("txt").value], { type: "application/json" }));
+  a.download = "cena-owlbear.json"; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+});
+
+OBR.onReady(() => {
+  pronto();
+  OBR.scene.onReadyChange(() => pronto());
+});
+</script>
+</body>
+</html>
