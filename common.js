@@ -71,10 +71,42 @@ window.WW_TURNO = {
   /* zera as ações em S.act se ainda não foi zerado neste turno; devolve true se mudou */
   zerar: function(act, chave){
     if(!act || !chave || act.turnoRef === chave){ return false; }
-    act.padUsed = 0; act.movUsed = 0; act.turnoRef = chave;
+    /* padBonus: ações padrão extras ganhas antes da vez (efeito "+1 ação" de uma técnica): entram agora, como uso negativo */
+    var b = Math.max(0, Math.min(9, parseInt(act.padBonus, 10) || 0));
+    act.padUsed = -b; act.movUsed = 0; act.turnoRef = chave; delete act.padBonus;
     return true;
   }
 };
+
+/* Efeitos especiais de técnicas, presos a UMA ficha e ao NOME da técnica (escritos aqui no código; o jogador não escolhe).
+   ficha: palavra que precisa estar no nome do personagem; tec: nome da técnica.
+   Maiúsculas, acentos e pontuação não importam. Renomear a ficha ou a técnica desliga o efeito.
+   Efeitos (fx.t):
+     acao      → o alvo ganha +1 ação padrão (no próximo turno dele, ou na hora se já for a vez dele)
+     acerto    → o alvo ganha +n no acerto por d turnos (vira uma condição na peça dele)
+     cobertura → quem usa faz um ataque no mesmo alvo, fora do turno e sem gastar ação */
+window.WW_TEC_FX = (function(){
+  var LISTA = [
+    {ficha: "jyn", tec: "Blitzkrieg",   fx: {t: "acao"}},
+    {ficha: "jyn", tec: "Pinch Attack", fx: {t: "cobertura"}},
+    {ficha: "jyn", tec: "Ponto Fraco",  fx: {t: "acerto", n: 8, d: 1}}
+  ];
+  function norm(s){ return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+  return {
+    /* efeito da técnica "tec" na ficha do personagem "nome", ou null */
+    de: function(nome, tec){
+      var pal = norm(nome).split(" "), t = norm(tec);
+      for(var i = 0; i < LISTA.length; i++){
+        if(norm(LISTA[i].tec) === t && pal.indexOf(norm(LISTA[i].ficha)) > -1){ return LISTA[i].fx; }
+      }
+      return null;
+    },
+    texto: function(fx){
+      return !fx ? "" : fx.t === "acao" ? "alvo ganha +1 ação padrão" : fx.t === "cobertura" ? "ataque de cobertura (fora do turno, sem gastar ação)"
+        : "alvo ganha +" + fx.n + " no acerto por " + fx.d + (fx.d === 1 ? " turno" : " turnos");
+    }
+  };
+})();
 
 /* Estado de saúde sem números (o que os jogadores veem de um NPC no combate) */
 window.WW_SAUDE = function(hp, hpm){
@@ -227,6 +259,9 @@ window.WW_LOG = {
     try { window.dispatchEvent(new CustomEvent("ww-turno", {detail: {ficha: String(e.turn), chave: k}})); } catch(x){}
   }
   function check(row){
+    // última linha do combate, para a ficha somar bônus de condições (ex.: Ponto Fraco +8 no acerto)
+    window.WW_COMBATE = row || null;
+    try { window.dispatchEvent(new CustomEvent("ww-combate")); } catch(x){}
     if(!row){ links(false); return; }
     if(row.estado !== undefined){ vez(row); }
     links(!!row.ativo);

@@ -112,6 +112,10 @@ input[type=range]::-moz-range-thumb{width:6px;height:26px;border-radius:2px;bord
 .sw input:checked~.lbl-t{color:var(--ink);font-weight:700}
 @media (prefers-reduced-motion:reduce){.sw .trk,.sw .trk::after{transition:none}}
 .sub{margin:16px 0 8px;color:var(--muted);font-size:.95rem}
+.fsdm{margin:8px 0 0;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 26px}
+.fsdm[hidden]{display:none}
+.fsno{font-size:.9rem;font-style:italic}
+.fsdm b{color:var(--ink);font-weight:700}
 .item{border:1px solid var(--line);background:var(--panel);margin-bottom:8px}
 .item.awake{border-color:var(--red)}
 .item .head{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px}
@@ -234,6 +238,9 @@ body.play .edit-only,body.play .act-row{display:none}
 .grp:empty::before{content:"Nenhuma habilidade neste tipo de ação.";display:block;color:var(--muted);font-size:.95rem;margin-bottom:8px}
 .act-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 0 6px;font-size:.9rem;font-weight:700}
 .act-row select{font:inherit;font-weight:400;padding:3px 8px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.act-row[hidden]{display:none}
+.act-row.fx-row{color:var(--gold, #c9a227)}
+#hx-pad.bonus{filter:drop-shadow(0 0 5px #f5c542)}
 .turn-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .act-btn{font:inherit;font-weight:700;cursor:pointer;padding:4px 16px;border-radius:999px;border:2px solid var(--sea);background:var(--sea);color:var(--panel)}
 .act-btn:hover:not(:disabled){filter:brightness(1.12)}
@@ -433,6 +440,7 @@ body:not(.play) .item.awake .use{display:none}
         <span title="Cada função de bordo custa 5 pts. Separe várias funções por vírgula.">Função de bordo: <b class="ed-id" data-k="funcao" data-ph="função"></b></span>
         <span>Doutrina: <b class="ed-id" data-k="doutrina" data-ph="doutrina"></b></span>
         <span>Classe: <b class="ed-id" data-k="classe" data-ph="classe"></b></span>
+        <span title="Nome da fruta do diabo. Deixe vazio se o personagem não tem.">Akuma no Mi: <b class="ed-id" data-k="akuma" data-ph="nenhuma"></b></span>
         <span>Deslocamento: <b id="desl">5</b></span>
         <span id="awake-tag" class="tag" hidden>Despertado</span>
       </div>
@@ -495,6 +503,11 @@ body:not(.play) .item.awake .use{display:none}
       <div class="stat"><div class="v">4</div><div class="n">Freestyle</div><div class="f">4 + 0</div></div>
       <div class="stat"><div class="v">2</div><div class="n">Técnica</div><div class="f">2 + 0</div></div>
     </div>
+    <p class="fsdm" id="fsdm">
+      <span title="Dados de dano do Freestyle, por exemplo 1d8 ou 2d6+3. Usado no combate.">Dano do Freestyle: <b class="ed-id" data-k="fsDano" data-ph="ex.: 1d8"></b></span>
+      <span title="Estamina gasta a cada uso do Freestyle no combate. Só o número, por exemplo 5.">Estamina do Freestyle: <b class="ed-id" data-k="fsEst" data-ph="ex.: 5"></b> EST</span>
+    </p>
+    <p class="fsdm fsno" id="fsno">Sem Akuma no Mi: o Freestyle não tem dano nem custo de Estamina.</p>
   </div>
 
   <div class="col">

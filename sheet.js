@@ -2,7 +2,7 @@
 var KEY = "wanted-warriors-sheet-v3";
 var SECS = ["tecnicas", "despertar", "ativas", "passivas"];
 var DEF = {
-  ident: {nome:"", funcao:"", doutrina:"", classe:""},
+  ident: {nome:"", funcao:"", doutrina:"", classe:"", akuma:"", fsDano:"", fsEst:""},
   tecnicas: [], despertar: [], ativas: [], passivas: []
 };
 var NEW = {
@@ -226,6 +226,23 @@ function mkActRow(it){
   s.addEventListener("change", function(){ it.act = s.value; save(); });
   r.appendChild(l); r.appendChild(s); return r;
 }
+/* Efeito especial no combate: vem da lista fixa em common.js (WW_TEC_FX), presa ao nome do personagem
+   e ao nome da técnica. Aqui só mostra, sem nada para escolher. */
+var fxRows = [];
+function mkFxRow(it){
+  var r = el("div", "act-row fx-row");
+  r.title = "Efeito especial desta técnica nesta ficha: aplicado quando ela é usada pelo tabuleiro do combate, mirando no alvo.";
+  fxRows.push({it: it, r: r}); updFxRow(it, r);
+  return r;
+}
+function updFxRow(it, r){
+  var fx = window.WW_TEC_FX ? window.WW_TEC_FX.de(charName(), it.n) : null;
+  r.hidden = !fx; r.textContent = fx ? "Efeito no combate: " + window.WW_TEC_FX.texto(fx) : "";
+}
+function updFxRows(){
+  fxRows = fxRows.filter(function(x){ return x.r.isConnected; });
+  fxRows.forEach(function(x){ updFxRow(x.it, x.r); });
+}
 function actMax(k){ return S.act[k + "Max"]; }
 function actUsed(k){ return Math.min(S.act[k + "Used"] || 0, actMax(k)); }
 var ACT_TXT = {pad:"padrão", mov:"de movimento"}, actHist = [], dmHome = null, dmNext = null;
@@ -233,7 +250,10 @@ function spendAct(k){
   if(actMax(k) - actUsed(k) <= 0){ toast("Sem ações " + ACT_TXT[k] + " restantes neste turno."); return; }
   S.act[k + "Used"] = actUsed(k) + 1; actHist.push(k); show();
 }
-function newTurn(){ S.act.padUsed = 0; S.act.movUsed = 0; actHist = []; show(); }
+function newTurn(){
+  var b = Math.max(0, Math.min(9, parseInt(S.act.padBonus, 10) || 0));   // ação extra ganha antes (ex.: Blitzkrieg)
+  S.act.padUsed = -b; S.act.movUsed = 0; delete S.act.padBonus; actHist = []; show();
+}
 /* Chegou a vez desta ficha no combate (aviso do common.js): zera as ações uma vez por turno */
 window.addEventListener("ww-turno", function(ev){
   var d = ev.detail || {};
@@ -275,7 +295,7 @@ function buildActs(){
   $id("new-turn").addEventListener("click", newTurn);
   $id("undo-act").addEventListener("click", function(){
     var k = actHist.pop();
-    if(k && actUsed(k) > 0){ S.act[k + "Used"] = actUsed(k) - 1; }
+    if(k){ S.act[k + "Used"] = Math.max(-9, actUsed(k) - 1); }
     show();
   });
   $id("play-reset-uses").addEventListener("click", function(){ resetUses(["ativas"]); show(); });
@@ -305,7 +325,10 @@ function updActs(){
     var max = actMax(k), rem = Math.max(0, max - actUsed(k));
     r.n.textContent = rem + "/" + max; r.v.textContent = max;
     r.hx.classList.toggle("out", rem <= 0);
-    r.hx.setAttribute("aria-label", "Ações " + ACT_TXT[k] + ": " + rem + " de " + max + " restantes. Clique para gastar uma.");
+    var bn = k === "pad" ? Math.max(0, parseInt(S.act.padBonus, 10) || 0) : 0;   // ação extra que entra no próximo turno
+    r.hx.setAttribute("aria-label", "Ações " + ACT_TXT[k] + ": " + rem + " de " + max + " restantes" + (bn ? ", mais " + bn + " no próximo turno" : "") + ". Clique para gastar uma.");
+    r.hx.title = bn ? "+" + bn + " ação padrão extra no próximo turno" : "";
+    r.hx.classList.toggle("bonus", bn > 0);
     r.mn.disabled = r.smn.disabled = max <= 0; r.pl.disabled = r.spl.disabled = max >= 9;
   });
   var u = $id("undo-act"); if(u){ u.disabled = !actHist.length; }
@@ -555,7 +578,9 @@ function refreshUI(){
     if(r.sec === "despertar"){
       u.hidden = false; u.textContent = awakened ? "Encerrar" : "Despertar";
       u.classList.toggle("on", awakened);
-      u.disabled = !awakened && +est.value < (e || 0);
+      var gastou = pl && (actUsed("pad") > 0 || actUsed("mov") > 0);   // ação completa: precisa do turno inteiro
+      u.disabled = !awakened && (+est.value < (e || 0) || gastou);
+      u.title = awakened ? "Encerrar o despertar" : gastou ? "Ação completa: só no começo do turno, antes de gastar ações" : "Ação completa: gasta o turno inteiro";
       chip = e ? e + " EST" : "";
     } else if(e !== null){
       u.hidden = false; u.textContent = "Usar"; u.disabled = +est.value < e;
@@ -583,9 +608,16 @@ function bonusKey(n){
   if(n === "Técnica"){ return "tc"; }
   return null;
 }
+/* Bônus no acerto vindo do combate: condições da peça desta ficha com "ac" (ex.: Ponto Fraco +8) */
+function acCombate(){
+  var row = window.WW_COMBATE, e = row && row.ativo && row.estado;
+  var p = e && Array.isArray(e.parts) ? e.parts.filter(function(x){ return String(x.id) === String(CLOUD.id); })[0] : null;
+  return p && Array.isArray(p.cond) ? p.cond.reduce(function(s, c){ return s + (parseInt(c && c.ac, 10) || 0); }, 0) : 0;
+}
+window.addEventListener("ww-combate", function(){ rollAtkLabels(); if(isPlay()){ updSession(); } });
 function atkMod(t){
-  var A = effAttrs();
-  return t === "CD" ? 5 + (SW.cd ? A.fo : A.des) + BONUS.cd : t === "FS" ? 4 + (SW.fs ? A.des : A.fo) + BONUS.fs : t === "TC" ? 2 + (SW.tc ? A.fo : A.des) + BONUS.tc : 5 + (SW.cc ? A.des : A.fo) + BONUS.cc;
+  var A = effAttrs(), ac = acCombate();
+  return ac + (t === "CD" ? 5 + (SW.cd ? A.fo : A.des) + BONUS.cd : t === "FS" ? 4 + (SW.fs ? A.des : A.fo) + BONUS.fs : t === "TC" ? 2 + (SW.tc ? A.fo : A.des) + BONUS.tc : 5 + (SW.cc ? A.des : A.fo) + BONUS.cc);
 }
 function fmtMod(n){ return (n < 0 ? "−" : "+") + Math.abs(n); }
 function rollAtkLabels(){
@@ -665,11 +697,18 @@ document.addEventListener("ww-mode", function(){
   else { stopAwakeMusic(); }
 });
 
+/* Despertar é ação completa: precisa do turno inteiro livre e gasta todas as ações padrão e de movimento.
+   Encerrar o despertar não gasta nada. */
 function toggleAwake(){
   if(!awakened){
     var e = costEst((S.despertar[0] || {}).c) || 0;
     if(+est.value < e){ return; }
+    if(isPlay() && (actUsed("pad") > 0 || actUsed("mov") > 0)){
+      toast("Despertar é uma ação completa: só dá para usar no começo do turno, antes de gastar qualquer ação.");
+      return;
+    }
     est.value = +est.value - e; awakened = true; playAwakeMusic();
+    S.act.padUsed = actMax("pad"); S.act.movUsed = actMax("mov"); actHist = [];
   } else { awakened = false; stopAwakeMusic(); }
   show();
 }
@@ -677,7 +716,7 @@ function toggleAwake(){
 function mkItem(sec, it){
   var d = el("div", "item" + (sec === "despertar" ? " awake" : ""));
   var h = el("div", "head");
-  var nm = makeEditable(el("span", "nm"), "nome", function(v){ it.n = v; save(); });
+  var nm = makeEditable(el("span", "nm"), "nome", function(v){ it.n = v; if(sec === "tecnicas"){ updFxRows(); } save(); });
   nm.textContent = it.n;
   var cs = makeEditable(el("span", "cost"), "custo", function(v){ it.c = v; refreshUI(); save(); });
   cs.textContent = it.c;
@@ -702,7 +741,11 @@ function mkItem(sec, it){
   var w = el("div", "desc"), i = el("div");
   var p = makeEditable(el("p"), "descrição", function(v){ it.d = v; if(sec === "despertar"){ refreshUI(); } save(); });
   p.classList.remove("ed"); p.textContent = it.d;
-  if(sec !== "passivas"){ i.appendChild(mkActRow(it)); }
+  if(sec === "despertar"){
+    var ar = el("div", "act-row"); ar.textContent = "Tipo de ação: Ação completa (gasta o turno inteiro)";
+    i.appendChild(ar);
+  } else if(sec !== "passivas"){ i.appendChild(mkActRow(it)); }
+  if(sec === "tecnicas"){ i.appendChild(mkFxRow(it)); }
   i.appendChild(p); w.appendChild(i);
   d.appendChild(h); d.appendChild(w);
   reg.push({sec:sec, it:it, u:u, ch:ch, d:d});
@@ -772,6 +815,9 @@ function die(n){
   try { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n + 1; }
   catch(e){ return Math.floor(Math.random() * n) + 1; }
 }
+/* Crítico: 19 ou 20 no d20. Acerto garantido e o dano rola 2 dados a mais (1d10 → 3d10). */
+var CRIT_TXT = "Crítico! Acerto garantido e +2 dados de dano";
+function isCrit(r){ return r >= 19; }
 function parseDmg(txt){
   var m = /(?:^|[^A-Za-zÀ-ÿ\d])(\d*)\s*d\s*(\d+)(?!\d)\s*(?:([+\-−])\s*(\d+))?/i.exec(txt || "");
   if(!m){ return null; }
@@ -799,27 +845,27 @@ function mkAttack(it){
   var b = el("button", "roll"); b.type = "button";
   var bd = el("button", "roll dmg"); bd.type = "button"; bd.innerHTML = ICON_SWORD + "Dano"; bd.title = "Rolar dano"; b.title = "Rolar ataque";
   var critNext = false;
-  function dmgLabel(){ bd.innerHTML = ICON_SWORD + (critNext ? "Dano ×2" : "Dano"); bd.title = critNext ? "Crítico: os dados de dano serão rolados duas vezes" : "Rolar dano"; }
+  function dmgLabel(){ bd.innerHTML = ICON_SWORD + (critNext ? "Dano +2d" : "Dano"); bd.title = critNext ? "Crítico: o dano rola 2 dados a mais" : "Rolar dano"; }
   tp.addEventListener("change", function(){ it.t = tp.value; show(); });
   b.addEventListener("click", function(){
-    var r = die(20), m = atkMod(it.t), tot = r + m;
-    critNext = r === 20; dmgLabel();
-    var cls = r === 20 ? "crit" : r === 1 ? "fail" : "";
+    var r = die(20), m = atkMod(it.t), tot = r + m, cr = isCrit(r);
+    critNext = cr; dmgLabel();
+    var cls = cr ? "crit" : r === 1 ? "fail" : "";
     res.innerHTML = it.t + " · d20 [<span class=\"" + cls + "\">" + r + "</span>] " + fmtMod(m) + " = <b>" + tot + "</b>" +
       "";
-    if(r === 20 || r === 1){
-      var ln = el("span", "ex " + (r === 20 ? "crit" : "fail"));
-      ln.textContent = r === 20 ? "Crítico! Acerto garantido e dano dobrado" : "Falha crítica...";
+    if(cr || r === 1){
+      var ln = el("span", "ex " + (cr ? "crit" : "fail"));
+      ln.textContent = cr ? CRIT_TXT : "Falha crítica...";
       res.appendChild(ln);
     }
     res.hidden = false;
     dcSend("🎲 **" + charName() + "** — " + it.n + " (" + it.t + "): d20 [" + r + "] " + fmtMod(m) + " = **" + tot + "**" +
-      (r === 20 ? "\n✨ Crítico! Acerto garantido e dano dobrado" : r === 1 ? "\n💀 Falha crítica..." : ""), res);
+      (cr ? "\n✨ " + CRIT_TXT : r === 1 ? "\n💀 Falha crítica..." : ""), res);
   });
   bd.addEventListener("click", function(){
     var p = parseDmg(it.d) || parseDmg(it.dm);
     if(!p){ res.textContent = "Nenhum dado de dano na descrição (escreva por exemplo 2d6+3)."; res.hidden = false; return; }
-    var crit = critNext, nd = crit ? p.n * 2 : p.n, rolls = [], sum = 0, i, dmgTxt;
+    var crit = critNext, nd = crit ? p.n + 2 : p.n, rolls = [], sum = 0, i, dmgTxt;
     if(crit){ critNext = false; dmgLabel(); }
     for(i = 0; i < nd; i++){ var x = die(p.sides); rolls.push(x); sum += x; }
     var tot = sum + p.flat;
@@ -827,7 +873,7 @@ function mkAttack(it){
       (crit ? " <span class=\"crit\">(crítico: " + nd + "d" + p.sides + ")</span>" : "") +
       " [" + rolls.join(", ") + "]" + (p.flat ? " " + fmtMod(p.flat) : "") + " = <b>" + tot + "</b>";
     dmgTxt = "⚔️ **" + charName() + "** — " + it.n + ": dano " + nd + "d" + p.sides + " [" + rolls.join(", ") + "]" +
-      (p.flat ? " " + fmtMod(p.flat) : "") + " = **" + tot + "**" + (crit ? "\n✨ Crítico: dados rolados duas vezes" : "");
+      (p.flat ? " " + fmtMod(p.flat) : "") + " = **" + tot + "**" + (crit ? "\n✨ Crítico: +2 dados de dano" : "");
     res.hidden = false;
     dcSend(dmgTxt, res);
   });
@@ -1092,7 +1138,7 @@ function normalizeS(){
   ["pad", "mov"].forEach(function(k){
     var m = parseInt(S.act[k + "Max"], 10), u = parseInt(S.act[k + "Used"], 10);
     S.act[k + "Max"] = isNaN(m) ? 1 : Math.max(0, Math.min(9, m));
-    S.act[k + "Used"] = isNaN(u) ? 0 : Math.max(0, Math.min(u, S.act[k + "Max"]));
+    S.act[k + "Used"] = isNaN(u) ? 0 : Math.max(-9, Math.min(u, S.act[k + "Max"]));   // negativo = ações extras ganhas (ex.: Blitzkrieg)
   });
   APTS.forEach(function(a){ var v = parseInt(S.apt[a.n], 10); S.apt[a.n] = isNaN(v) || v < 0 ? 0 : v; });
 }
@@ -1127,7 +1173,7 @@ CLOUD.apply = function(sv){
     var k = e.getAttribute("data-k"), v = S.ident[k] !== undefined ? S.ident[k] : DEF.ident[k];
     if(document.activeElement !== e && e.textContent !== v){ e.textContent = v; }
   });
-  refreshUI(); rollAtkLabels(); updEmb();
+  refreshUI(); rollAtkLabels(); updEmb(); updFs(); updFxRows();
   if(wasAw && !awakened){ stopAwakeMusic(); }
   stSchedule();
 };
@@ -1166,8 +1212,15 @@ function updEmb(){
 document.querySelectorAll(".ed-id").forEach(function(e){
   var k = e.getAttribute("data-k");
   e.textContent = S.ident[k] !== undefined ? S.ident[k] : DEF.ident[k];
-  makeEditable(e, e.getAttribute("data-ph"), function(v){ S.ident[k] = v; if(k === "funcao"){ updPoints(); } save(); stSchedule(); });
+  makeEditable(e, e.getAttribute("data-ph"), function(v){ S.ident[k] = v; if(k === "funcao"){ updPoints(); } if(k === "akuma"){ updFs(); } if(k === "nome"){ updFxRows(); } save(); stSchedule(); });
 });
+/* Freestyle: dano e Estamina só existem para quem tem Akuma no Mi */
+function temFruta(){ return !!(S.ident.akuma || "").trim(); }
+function updFs(){
+  var a = document.getElementById("fsdm"), b = document.getElementById("fsno");
+  if(a){ a.hidden = !temFruta(); } if(b){ b.hidden = temFruta(); }
+}
+updFs();
 
 function buildLogo(){
   var g = document.getElementById("logo-letters"), W = 74, P = 80, out = "";

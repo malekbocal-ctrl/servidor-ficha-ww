@@ -64,6 +64,10 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
 
 /* ---- Tabuleiro ---- */
 .btools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;font-size:.9rem;color:var(--muted)}
+.tturn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+.tturn[hidden]{display:none}
+.tturn b{color:var(--ink)}
+.tturn .pri{padding:6px 12px}
 .wrap{overflow:auto;width:fit-content;max-width:100%;max-height:calc(100vh - 160px);border:2px solid var(--ink);background:var(--panel)}
 .board{box-shadow:inset -1px -1px 0 var(--grid)}
 .board{position:relative;width:calc(var(--cell) * 20);height:calc(var(--cell) * 20);
@@ -115,6 +119,91 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
 .tok.cur{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
 .tok.sel{outline:2px dashed var(--ink);outline-offset:2px}
 .tok.down{filter:grayscale(1);opacity:.6}
+/* Despertado: aura pulsando em volta do token */
+.tok.aw::after{content:"";position:absolute;inset:-4px;border-radius:50%;pointer-events:none;border:2px solid rgba(255,170,60,.9);
+  box-shadow:0 0 6px 2px rgba(255,140,30,.85),0 0 14px 6px rgba(255,90,20,.55),inset 0 0 6px 1px rgba(255,170,60,.6);animation:awAura 1.6s ease-in-out infinite}
+@keyframes awAura{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.tok.aw::after{animation:none}}
+/* Animações de ataque (ver animar() no script) */
+/* Quem ataca corpo a corpo: recua (preparo), dispara até o alvo, segura o impacto e volta */
+.tok.fx-lunge{animation:fxLunge 780ms both;z-index:4}
+@keyframes fxLunge{
+  0%{transform:none;animation-timing-function:cubic-bezier(.3,0,.5,1)}
+  17%{transform:translate(calc(var(--cell) * var(--bx)),calc(var(--cell) * var(--by))) scale(.88);filter:brightness(1.15);animation-timing-function:cubic-bezier(.8,0,1,.5)}
+  31%{transform:translate(calc(var(--cell) * var(--fx-x)),calc(var(--cell) * var(--fx-y))) scale(1.2);filter:brightness(1.4)}
+  37%{transform:translate(calc(var(--cell) * var(--fx-x) * 1.06),calc(var(--cell) * var(--fx-y) * 1.06)) scale(1.06)}
+  52%{transform:translate(calc(var(--cell) * var(--fx-x)),calc(var(--cell) * var(--fx-y))) scale(1);filter:none;animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+  100%{transform:none}}
+/* Quem atira: coice forte para trás, balança e volta */
+.tok.fx-recoil{animation:fxRecoil 480ms both}
+@keyframes fxRecoil{
+  0%{transform:none}
+  9%{transform:translate(calc(var(--cell) * var(--bx)),calc(var(--cell) * var(--by))) scale(.9);filter:brightness(1.6)}
+  24%{transform:translate(calc(var(--cell) * var(--bx) * .7),calc(var(--cell) * var(--by) * .7)) rotate(-4deg) scale(1.04);filter:none}
+  42%{transform:translate(calc(var(--cell) * var(--bx) * .25),calc(var(--cell) * var(--by) * .25)) rotate(3deg)}
+  62%{transform:rotate(-1.5deg)}
+  100%{transform:none}}
+/* Quem usa técnica/Freestyle: brilha carregando, dá um tranco ao soltar */
+.tok.fx-charge{animation:fxChargeT 520ms both}
+@keyframes fxChargeT{
+  0%{transform:none;filter:none}
+  50%{transform:scale(1.12);filter:brightness(1.5) drop-shadow(0 0 10px #7fb3ff)}
+  60%{transform:translate(calc(var(--cell) * var(--bx)),calc(var(--cell) * var(--by))) scale(.92);filter:brightness(1.8) drop-shadow(0 0 14px #9fc4ff)}
+  100%{transform:none;filter:none}}
+/* Quem é atingido: clarão branco, é empurrado na direção do golpe, treme e volta */
+.tok.fx-hit{animation:fxHit 640ms both;z-index:3}
+@keyframes fxHit{
+  0%{transform:none;filter:none}
+  6%{transform:translate(calc(var(--cell) * var(--kx)),calc(var(--cell) * var(--ky))) scale(.84) rotate(-6deg);filter:brightness(3) saturate(0)}
+  18%{transform:translate(calc(var(--cell) * var(--kx) * .9),calc(var(--cell) * var(--ky) * .9)) scale(.95) rotate(4deg);filter:brightness(1.7) drop-shadow(0 0 9px #ff3b30)}
+  30%{transform:translate(calc(var(--cell) * var(--kx) * .55 - 4px),calc(var(--cell) * var(--ky) * .55 + 2px)) rotate(-3deg)}
+  42%{transform:translate(calc(var(--cell) * var(--kx) * .35 + 4px),calc(var(--cell) * var(--ky) * .35 - 2px)) rotate(2deg);filter:brightness(1.25) drop-shadow(0 0 5px #ff3b30)}
+  54%{transform:translate(calc(var(--cell) * var(--kx) * .2 - 3px),calc(var(--cell) * var(--ky) * .2))}
+  68%{transform:translate(calc(var(--cell) * var(--kx) * .1 + 2px),0)}
+  84%{transform:translate(-1px,0);filter:none}
+  100%{transform:none;filter:none}}
+/* Efeitos soltos no tabuleiro (.fxl): ficam numa casa; o atraso vem em --fx-dl */
+.fxl{position:absolute;pointer-events:none;z-index:6;width:0;height:0}
+.fx-flash,.fx-ring{opacity:0}
+.fx-flash{width:calc(var(--cell) * 1.3);height:calc(var(--cell) * 1.3);margin:calc(var(--cell) * -.65) 0 0 calc(var(--cell) * -.65);border-radius:50%;
+  background:radial-gradient(circle,#fff 0 18%,rgba(255,225,160,.9) 38%,rgba(255,120,40,0) 70%);animation:fxFlash 260ms ease-out var(--fx-dl,0ms) forwards}
+.fx-flash.en{width:calc(var(--cell) * 2);height:calc(var(--cell) * 2);margin:calc(var(--cell) * -1) 0 0 calc(var(--cell) * -1);
+  background:radial-gradient(circle,#fff 0 20%,rgba(170,205,255,.95) 42%,rgba(90,90,255,0) 72%)}
+@keyframes fxFlash{0%{transform:scale(.25);opacity:1}100%{transform:scale(1.25);opacity:0}}
+.fx-ring{width:calc(var(--cell) * .9);height:calc(var(--cell) * .9);margin:calc(var(--cell) * -.45) 0 0 calc(var(--cell) * -.45);border-radius:50%;
+  border:3px solid #ffb13b;box-shadow:0 0 12px 3px rgba(255,120,40,.8),inset 0 0 8px rgba(255,180,80,.6);animation:fxRing 440ms cubic-bezier(.2,.7,.3,1) var(--fx-dl,0ms) forwards}
+.fx-ring.cd{border-width:2px;border-color:#ffd36b}
+.fx-ring.en{border-color:#9fc0ff;box-shadow:0 0 14px 4px rgba(110,140,255,.85),inset 0 0 10px rgba(160,190,255,.7)}
+.fx-ring.en.big{width:calc(var(--cell) * 1.6);height:calc(var(--cell) * 1.6);margin:calc(var(--cell) * -.8) 0 0 calc(var(--cell) * -.8);border-width:2px;animation-duration:600ms}
+@keyframes fxRing{0%{transform:scale(.2);opacity:1}100%{transform:scale(1.55);opacity:0}}
+/* faíscas: o contêiner aponta a direção; o risco (i) voa para fora */
+.fx-sp i{position:absolute;left:0;top:-1.5px;width:10px;height:3px;border-radius:2px;background:#ffe39a;box-shadow:0 0 6px 1px rgba(255,170,50,.95);
+  opacity:0;animation:fxSpark 440ms cubic-bezier(.1,.7,.3,1) var(--fx-dl,0ms) forwards}
+.fx-sp.en i{background:#d6e4ff;box-shadow:0 0 7px 2px rgba(120,150,255,.95)}
+@keyframes fxSpark{0%{transform:translateX(2px) scaleX(1.8);opacity:1}100%{transform:translateX(calc(var(--cell) * var(--fx-sd))) scaleX(.3);opacity:0}}
+/* corte (CC): um arco branco varrendo o alvo */
+.fx-slash::before{content:"";position:absolute;width:calc(var(--cell) * 1.2);height:calc(var(--cell) * 1.2);left:calc(var(--cell) * -.6);top:calc(var(--cell) * -.6);border-radius:50%;
+  border-top:5px solid #fff;border-right:3px solid rgba(255,225,160,.75);border-left:2px solid transparent;border-bottom:2px solid transparent;
+  filter:drop-shadow(0 0 5px #ffd27a);opacity:0;animation:fxSlash 320ms cubic-bezier(.2,.8,.3,1) var(--fx-dl,0ms) forwards}
+@keyframes fxSlash{0%{transform:rotate(-80deg) scale(.55);opacity:1}55%{opacity:1}100%{transform:rotate(45deg) scale(1.15);opacity:0}}
+/* clarão do cano (CD) */
+.fx-muzzle::before{content:"";position:absolute;left:0;top:calc(var(--cell) * -.2);width:calc(var(--cell) * .6);height:calc(var(--cell) * .4);transform-origin:left center;
+  background:radial-gradient(ellipse at left center,#fff 0 16%,#ffe08a 34%,rgba(255,130,30,.7) 54%,transparent 72%);opacity:0;animation:fxMuzzle 140ms ease-out var(--fx-dl,0ms) forwards}
+@keyframes fxMuzzle{0%{transform:scale(.3,.6);opacity:1}40%{transform:scale(1.15,1);opacity:1}100%{transform:scale(1.35,.35);opacity:0}}
+/* esfera carregando (técnica/Freestyle) */
+.fx-charge::before{content:"";position:absolute;width:calc(var(--cell) * .8);height:calc(var(--cell) * .8);left:calc(var(--cell) * -.4);top:calc(var(--cell) * -.4);border-radius:50%;
+  background:radial-gradient(circle,#fff 0 14%,#a9d6ff 34%,rgba(106,92,255,.55) 58%,transparent 72%);opacity:0;animation:fxCharge 330ms ease-in var(--fx-dl,0ms) forwards}
+@keyframes fxCharge{0%{transform:scale(.1) rotate(0);opacity:0}25%{opacity:.9}85%{transform:scale(1.15) rotate(200deg);opacity:1}100%{transform:scale(.45);opacity:0}}
+/* projétil: o contêiner aponta para o alvo; .b anda (duração vem do script) */
+.fx-shot .b{position:absolute;left:0;opacity:0;animation:fxShot 200ms linear var(--fx-dl,0ms) forwards}
+.fx-shot.cd .b{top:-2px;width:44px;height:4px;margin-left:-44px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(255,190,70,.85) 35%,#ffe9a8 75%,#fff);box-shadow:0 0 10px 3px rgba(255,190,60,.95)}
+.fx-shot.en .b{top:-9px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle,#fff 0 24%,#8fdcff 44%,#6a5cff 72%,transparent 78%);box-shadow:0 0 16px 6px rgba(110,140,255,.85)}
+.fx-shot.en .b::after{content:"";position:absolute;right:55%;top:5px;width:38px;height:8px;border-radius:4px;background:linear-gradient(90deg,transparent,rgba(150,185,255,.75))}
+@keyframes fxShot{0%{transform:translateX(0);opacity:1}93%{opacity:1}100%{transform:translateX(calc(var(--cell) * var(--fx-d) * .94));opacity:0}}
+@media (prefers-reduced-motion:reduce){.tok.fx-lunge,.tok.fx-recoil,.tok.fx-charge,.tok.fx-hit{animation:none}.fxl{display:none}}
+/* Deslocamento restante no turno (aparece depois que a peça anda) */
+.tok .dl{position:absolute;bottom:-5px;left:-6px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--sea);color:#fff;font-size:10px;line-height:15px;text-align:center;font-weight:700;pointer-events:none;box-shadow:0 0 0 1px var(--panel)}
+.tok .dl.zero{background:var(--muted)}
 .tok:focus-visible{outline:2px solid var(--sea);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.tok{transition:none}}
 .reach{position:absolute;width:var(--cell);height:var(--cell);pointer-events:none;background:color-mix(in srgb,var(--sea) 20%,transparent)}
@@ -301,6 +390,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="lay">
     <section aria-label="Tabuleiro">
       <div class="btools">
+        <!-- Controle do turno também aqui em cima: em tela estreita o painel da iniciativa fica embaixo do tabuleiro -->
+        <span class="tturn" id="tturn" hidden>
+          <b id="tt-nm"></b>
+          <button id="prev2" class="mini m-only" type="button" aria-label="Turno anterior" title="Turno anterior">◀</button>
+          <button id="next2" class="pri m-only" type="button">Próximo turno ▶</button>
+          <button id="pass2" class="pri" type="button" hidden title="Termina o seu turno e passa para o próximo da iniciativa">Passar a vez ⏭</button>
+        </span>
         <span id="hint"></span>
         <span style="flex:1"></span>
         <button id="mira" class="mini mira-btn" type="button" aria-pressed="false">🎯 Mirar</button>
@@ -317,6 +413,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <div class="turnbar m-only">
         <button id="prev" class="mini" type="button">◀ Anterior</button>
         <button id="next" class="pri" type="button">Próximo turno ▶</button>
+      </div>
+      <div class="turnbar" id="pass-bar" hidden>
+        <button id="pass" class="pri" type="button" title="Termina o seu turno e passa para o próximo da iniciativa">Passar a vez ⏭</button>
       </div>
       <div id="plist" class="plist"></div>
       <div class="sync" id="sync"></div>
@@ -429,8 +528,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   function blank(){ return {round:1, turn:null, parts:[], info:{}}; }
   function condsOf(a){
     return (Array.isArray(a) ? a : []).filter(function(c){ return c && c.n; }).slice(0, 12).map(function(c){
-      var t = num(c.t);
-      return {id: String(c.id || Math.random().toString(36).slice(2, 9)), n: String(c.n).slice(0, 40), t: t === null ? null : Math.max(1, t)};
+      var t = num(c.t), ac = num(c.ac);
+      var o = {id: String(c.id || Math.random().toString(36).slice(2, 9)), n: String(c.n).slice(0, 40), t: t === null ? null : Math.max(1, t)};
+      if(ac){ o.ac = Math.max(-50, Math.min(50, ac)); }   // bônus no acerto enquanto durar (ex.: Ponto Fraco +8)
+      return o;
     });
   }
   /* Fundo do tabuleiro: {url, nw, nh (tamanho da imagem), fit: "largura" | "esticar",
@@ -451,7 +552,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     e = e || {};
     var c = {round: Math.max(1, num(e.round) || 1), turn: e.turn || null, info: (e.info && typeof e.info === "object") ? e.info : {}, parts: [], bg: bgOf(e.bg)};
     (Array.isArray(e.parts) ? e.parts : []).forEach(function(p){
-      if(p && p.id){ c.parts.push({id: String(p.id), ini: p.ini === null || p.ini === undefined ? null : num(p.ini), x: num(p.x) || 0, y: num(p.y) || 0, cond: condsOf(p.cond)}); }
+      if(p && p.id){
+        var q = {id: String(p.id), ini: p.ini === null || p.ini === undefined ? null : num(p.ini), x: num(p.x) || 0, y: num(p.y) || 0, cond: condsOf(p.cond)};
+        if(typeof p.at === "string" && num(p.an) > 0){ q.an = num(p.an); q.at = p.at; }   // casas andadas no turno "at"
+        c.parts.push(q);
+      }
     });
     return c;
   }
@@ -540,6 +645,23 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     }
   }
   $("next").addEventListener("click", function(){ step(1); });
+  $("next2").addEventListener("click", function(){ step(1); });
+  $("prev2").addEventListener("click", function(){ step(-1); });
+  $("pass2").addEventListener("click", function(){ $("pass").click(); });
+  /* Jogador: passa a própria vez (função passar_vez no banco, mesma regra do "Próximo turno") */
+  $("pass").addEventListener("click", function(){
+    var b = $("pass"); if(b.disabled){ return; }
+    b.disabled = true;
+    sb.rpc("passar_vez", {}).then(function(r){
+      if(r.error){
+        b.disabled = false;
+        say(/passar_vez|function|PGRST202/i.test(r.error.message || r.error.code || "") ? "O botão Passar a vez ainda não foi ativado no Supabase (falta rodar 6-passar-vez.sql). Peça ao mestre." : "Não foi possível passar a vez: " + r.error.message, "err");
+        return;
+      }
+      say("Você passou a vez.", "ok");
+      return fetchRow().then(onRow);
+    }).catch(function(e){ b.disabled = false; say("Não foi possível passar a vez: " + (e && e.message || e), "err"); });
+  });
   $("prev").addEventListener("click", function(){ step(-1); });
 
   /* ---- Vida / Estamina: o mestre grava na ficha do jogador ----
@@ -607,6 +729,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var o = C.info[id] || {}, before = JSON.stringify(o);
     o.nome = f.nome; o.owner = f.owner_id; o.hp = f.hp; o.hpm = f.hpm; o.est = f.est; o.estm = f.estm; o.desl = f.desl;
     if(f.npc){ o.npc = true; } else { delete o.npc; }   // NPC: os jogadores veem só o estado de saúde
+    if(f.aw){ o.aw = true; } else { delete o.aw; }       // despertado: aura no token
     var src = o.tok || f.portrait, k = pkey(src);   // o.tok: imagem do token do Owlbear só nesta peça
     if(!k){ o.thumb = ""; o.pk = ""; }
     else if(o.pk !== k || !o.thumb){
@@ -655,15 +778,74 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     if(x < 0 || y < 0 || x >= N || y >= N){ say("Fora do tabuleiro.", "err"); return false; }
     if(occupied(x, y, p.id)){ say("Essa casa já está ocupada.", "err"); return false; }
     if(p.x === x && p.y === y){ return true; }
-    var ox = p.x, oy = p.y;
+    var lim = limite(p);
+    if(lim !== null && !reachOf(p, lim).some(function(c){ return c.x === x && c.y === y; })){
+      say("Deslocamento insuficiente: " + (lim === 0 ? "não sobra nenhuma casa" : "sobram " + lim + (lim === 1 ? " casa" : " casas")) + " neste turno.", "err");
+      return false;
+    }
+    /* Primeiro passo na própria vez: gasta a ação de movimento (na ficha) antes de andar.
+       Depois disso a peça segue andando até o fim do deslocamento, sem gastar mais nada. */
+    if(ROW.ativo && p.id === C.turn && andou(p) === 0){
+      if(movPend[p.id]){ return false; }
+      movPend[p.id] = true;
+      gastarMov(p.id).then(function(){
+        delete movPend[p.id];
+        if(!occupied(x, y, p.id)){ fazerMove(p, x, y); }
+        render();
+      }, function(e){
+        delete movPend[p.id]; render();
+        say("Não dá para mover: " + (e && e.message || e), "err");
+      });
+      return true;
+    }
+    fazerMove(p, x, y);
+    return true;
+  }
+  var movPend = {};
+  function gastarMov(id){
+    return zerP.catch(function(){}).then(function(){
+      return window.WW_FICHA.patch(id, function(d){
+        d.S = d.S || {};
+        var A = d.S.act = (d.S.act && typeof d.S.act === "object" && !Array.isArray(d.S.act)) ? d.S.act : {};
+        if(window.WW_TURNO){ window.WW_TURNO.zerar(A, chaveVez()); }   // turno novo ainda não zerado
+        var mx = parseInt(A.movMax, 10); mx = isNaN(mx) ? 1 : mx;
+        var us = parseInt(A.movUsed, 10); us = isNaN(us) ? 0 : us;
+        if(us >= mx){ throw new Error("sem ação de movimento neste turno."); }
+        A.movMax = mx; A.movUsed = us + 1;
+      });
+    });
+  }
+  function fazerMove(p, x, y){
+    var ox = p.x, oy = p.y, oan = p.an, oat = p.at;
+    if(ROW.ativo){ var k = turnKey(); p.an = andou(p) + dist({x:ox, y:oy}, {x:x, y:y}); p.at = k; }   // mesma conta da função mover_peca
     p.x = x; p.y = y;
     if(me.master){ movedLocal[p.id] = true; persist(); }
     else {
       sb.rpc("mover_peca", {p_ficha: p.id, p_x: x, p_y: y}).then(function(r){
-        if(r.error){ p.x = ox; p.y = oy; render(); say("Não foi possível mover: " + r.error.message, "err"); }
+        if(r.error){ p.x = ox; p.y = oy; p.an = oan; p.at = oat; render(); say("Não foi possível mover: " + r.error.message, "err"); }
       });
     }
     return true;
+  }
+  /* Deslocamento no turno: cada peça guarda quantas casas andou (an) e em qual turno (at, "rodada:id da vez").
+     Mudou o turno, a conta volta a zero. Reto conta 1 e diagonal conta 2, igual ao alcance. */
+  function turnKey(){ return String(C.round) + ":" + (C.turn || ""); }
+  /* Na própria vez, com o combate ativo, a peça só anda até o deslocamento que sobra (null = sem limite) */
+  function limite(p){ return ROW.ativo && p.id === C.turn ? deslRest(p) : null; }
+  /* Arrastou para longe demais: para na casa alcançável mais perto de onde soltou */
+  function travar(p, c){
+    var lim = limite(p); if(lim === null){ return c; }
+    var best = null, bd = Infinity;
+    reachOf(p, lim).forEach(function(r){
+      var d = (r.x - c.x) * (r.x - c.x) + (r.y - c.y) * (r.y - c.y);
+      if(d < bd){ bd = d; best = r; }
+    });
+    return best || {x:p.x, y:p.y};
+  }
+  function andou(p){ return p && p.at === turnKey() ? (num(p.an) || 0) : 0; }
+  function deslRest(p){
+    var d = num(info(p.id).desl);
+    return d === null ? null : Math.max(0, d - andou(p));
   }
   function select(id){ sel = id; render(); }
   board.addEventListener("pointerdown", function(ev){ if(ev.target === board && sel){ select(null); } });
@@ -687,7 +869,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   }
   function drawReach(){
     board.querySelectorAll(".reach").forEach(function(r){ r.remove(); });
-    var p = sel ? part(sel) : null, d = p ? num(info(p.id).desl) : null;
+    var p = sel ? part(sel) : null, d = p ? deslRest(p) : null;   // só o que ainda sobra do deslocamento neste turno
     if(!p || !d){ return; }
     var mine = !me.master && info(p.id).owner === me.id, frag = document.createDocumentFragment();
     reachOf(p, d).forEach(function(c){
@@ -734,6 +916,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     return t === "CD" ? 5 + (SW.cd ? A.fo : A.des) + b("cd") : t === "FS" ? 4 + (SW.fs ? A.des : A.fo) + b("fs")
          : t === "TC" ? 2 + (SW.tc ? A.fo : A.des) + b("tc") : 5 + (SW.cc ? A.des : A.fo) + b("cc");
   }
+  /* Freestyle: dano e Estamina vêm da ficha, e só valem se ela tiver Akuma no Mi */
+  function temFruta(d){ var I = d && d.S && d.S.ident; return !!(I && String(I.akuma || "").trim()); }
+  function fsEst(d){ if(!temFruta(d)){ return null; } var n = parseInt(d.S.ident.fsEst, 10); return isNaN(n) || n <= 0 ? null : n; }
+  /* Estamina que o item gasta: técnica pelo custo "N EST"; Freestyle pelo campo da ficha */
+  function estOf(d, it, kind){ return it === FREE ? fsEst(d) : kind === "tec" ? costEst(it.c) : null; }
   function actOf(it){ return ["padrao", "mov", "livre"].indexOf(it.act) > -1 ? it.act : "padrao"; }
   function actState(d){
     var a = (d.S && d.S.act) || {}, g = function(k, def){ var v = parseInt(a[k], 10); return isNaN(v) ? def : v; };
@@ -741,12 +928,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     return {padrao: Math.max(0, pm - Math.min(g("padUsed", 0), pm)), padMax: pm, mov: Math.max(0, mm - Math.min(g("movUsed", 0), mm)), movMax: mm};
   }
   /* Por que este item não pode ser usado agora ("" = pode) */
-  function whyNot(d, p, it, kind){
+  function whyNot(d, p, it, kind, cob){   // cob: ataque de cobertura (fora do turno, sem gastar ação)
     if(me.master){ return ""; }
     var ac = actOf(it), st = actState(d);
-    if(C.turn !== p.id && ac !== "livre"){ return "fora do seu turno, só ações livres"; }
-    if(ac !== "livre" && st[ac] <= 0){ return "sem " + ACTN[ac] + " neste turno"; }
-    var e = kind === "tec" ? costEst(it.c) : null;
+    if(!cob && C.turn !== p.id && ac !== "livre"){ return "fora do seu turno, só ações livres"; }
+    if(!cob && ac !== "livre" && st[ac] <= 0){ return "sem " + ACTN[ac] + " neste turno"; }
+    var e = estOf(d, it, kind);
     if(e && e > (num(d.est) || 0)){ return "EST insuficiente (" + (num(d.est) || 0) + "/" + e + ")"; }
     var x = kind === "tec" ? costUses(it.c) : null;
     if(x !== null && !((d.uses || {})[it.id] > 0)){ return "sem usos restantes"; }
@@ -837,17 +1024,50 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
   /* --- o menu de ataques e técnicas --- */
   function closeMenu(keepAim){
-    if(menuEl){ menuEl.remove(); menuEl = null; }
+    if(menuEl){ if(menuRO){ menuRO.unobserve(menuEl); } menuEl.remove(); menuEl = null; menuAt = null; }
     document.removeEventListener("keydown", menuKey, true);
     document.removeEventListener("pointerdown", menuOutside, true);
     if(keepAim !== true && aim && aim.phase === "menu"){ aim = null; drawAim(); }
   }
   function menuKey(ev){ if(ev.key === "Escape"){ ev.preventDefault(); closeMenu(); } }
   function menuOutside(ev){ if(menuEl && !menuEl.contains(ev.target)){ closeMenu(); } }
+  /* Põe o menu onde ele menos cobre o ataque: quem ataca, o alvo (com folga para o avanço,
+     o empurrão e a explosão) e o caminho entre os dois. Testa várias posições na tela e fica
+     com a que cobre menos; no empate, a mais perto do ponto onde o mouse soltou. */
+  var menuAt = null, menuRO = null;
   function placeMenu(x, y){
-    var w = menuEl.offsetWidth, h = menuEl.offsetHeight;
-    menuEl.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x + 12)) + "px";
-    menuEl.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y + 12)) + "px";
+    if(!menuEl){ return; }
+    var w = menuEl.offsetWidth, h = menuEl.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    var a = (aim && aim.p) ? aim : (menuAt && menuAt.a), obs = [];   // depois do ataque a mira pode já ter sido limpa
+    if(a && a.p && a.to){
+      var br = board.getBoundingClientRect(), z = zoom;
+      var cx = function(c){ return br.left + (c.x + .5) * z; }, cy = function(c){ return br.top + (c.y + .5) * z; };
+      var x1 = cx(a.p), y1 = cy(a.p), x2 = cx(a.to), y2 = cy(a.to);
+      var box = function(px, py, r, wt){ obs.push({l: px - r, t: py - r, r: px + r, b: py + r, w: wt}); };
+      box(x1, y1, z * 1.3, 3); box(x2, y2, z * 1.6, 3);   // as duas peças e os efeitos em volta
+      var L = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.ceil(L / (z * .5)));
+      for(var i = 1; i < n; i++){ box(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, z * .6, 1); }   // o caminho do golpe/tiro
+    }
+    var cl = function(v, max){ return Math.max(8, Math.min(max, v)); };
+    var xs = [x + 12, x - w - 12, 8, vw - w - 8], ys = [y + 12, y - h - 12, 8, vh - h - 8, y - h / 2];
+    obs.forEach(function(o){ xs.push(o.r + 12, o.l - w - 12); ys.push(o.b + 12, o.t - h - 12); });
+    var best = null;
+    xs.forEach(function(px){ ys.forEach(function(py){
+      var l = cl(px, vw - w - 8), t = cl(py, vh - h - 8), s = 0;
+      obs.forEach(function(o){
+        var ow = Math.min(l + w, o.r) - Math.max(l, o.l), oh = Math.min(t + h, o.b) - Math.max(t, o.t);
+        if(ow > 0 && oh > 0){ s += ow * oh * o.w; }
+      });
+      s += Math.hypot(l + w / 2 - x, t + h / 2 - y) * .01;   // desempate: perto de onde soltou
+      if(!best || s < best.s){ best = {s: s, l: l, t: t}; }
+    }); });
+    menuEl.style.left = best.l + "px"; menuEl.style.top = best.t + "px";
+    menuAt = {x: x, y: y, a: a};
+    // o menu cresce depois da rolagem (resultado, dano): reposiciona quando mudar de tamanho
+    if(!menuRO && window.ResizeObserver){
+      menuRO = new ResizeObserver(function(){ if(menuEl && menuAt){ placeMenu(menuAt.x, menuAt.y); } });
+    }
+    if(menuRO && menuEl._ro !== true){ menuEl._ro = true; menuRO.observe(menuEl); }
   }
   function openMenu(a, x, y){
     closeMenu(true);
@@ -878,10 +1098,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       body.appendChild(el("div", "grp", L[1]));
       if(!L[2].length){ body.appendChild(el("p", "empty", L[0] === "atk" ? "Nenhum ataque na ficha." : "Nenhuma técnica na ficha.")); return; }
       L[2].forEach(function(it){
-        var why = whyNot(dt, a.p, it, L[0]), t = L[0] === "tec" ? "TC" : (it.t || "CC"), m = modOf(dt, t);
+        var why = whyNot(dt, a.p, it, L[0]), t = L[0] === "tec" ? "TC" : (it.t || "CC"), m = modOf(dt, t) + acBonus(a.p.id), fx = fxOf(it, L[0], a.p.id);
+        if(!why && fx && fx.t !== "cobertura" && !a.tid){ why = "mire numa peça (o aliado que recebe o efeito)"; }
         var b = el("button", "opt", it.n || "Sem nome"); b.type = "button";
         var info2 = [L[0] === "tec" ? "Técnica" : it === FREE ? "Freestyle" : t, "d20 " + fmtMod(m), ACTN[actOf(it)]];
         if(L[0] === "tec" && (it.c || "").trim()){ info2.push(it.c.trim()); }
+        if(fx){ info2[1] = fxTxt(fx); }   // técnica de efeito: não rola d20
+        if(it === FREE){ var fe = fsEst(dt), fd = dmgOf(FREE, "atk", dt); if(fd){ info2.push(fd.n + "d" + fd.sides + (fd.flat ? fmtMod(fd.flat) : "")); } if(fe){ info2.push(fe + " EST"); } if(!temFruta(dt)){ info2.push("sem fruta"); } }
         b.appendChild(el("small", "", why ? "Indisponível: " + why : info2.join(" · ")));
         b.disabled = !!why;
         b.addEventListener("click", function(){ useItem(a, it, L[0], body); });
@@ -896,7 +1119,72 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     body.appendChild(ft);
     (first || cx).focus({preventScroll:true});
   }
-  function useItem(a, it, kind, body){
+  /* ---- Efeitos especiais de técnica: lista fixa em common.js (WW_TEC_FX), presa ao personagem e ao nome da técnica ---- */
+  function fxOf(it, kind, pid){ return kind === "tec" && it && window.WW_TEC_FX ? window.WW_TEC_FX.de(info(pid).nome, it.n) : null; }
+  function fxTxt(fx){
+    return fx.t === "acao" ? "alvo ganha +1 ação padrão" : fx.t === "cobertura" ? "ataque de cobertura"
+      : "alvo ganha +" + (num(fx.n) || 0) + " no acerto por " + (num(fx.d) || 1) + (num(fx.d) === 1 || !num(fx.d) ? " turno" : " turnos");
+  }
+  /* Bônus no acerto das condições da peça (ex.: Ponto Fraco +8) */
+  function acBonus(id){ var p = part(id); return p ? condsOf(p.cond).reduce(function(s, c){ return s + (c.ac || 0); }, 0) : 0; }
+  /* Só o mestre: aplica o efeito no alvo. Devolve uma frase do que mudou. */
+  function applyFx(fx, alvo, item){
+    var quem = info(alvo).nome || "Personagem";
+    if(fx.t === "acao"){
+      return window.WW_FICHA.patch(alvo, function(d){
+        d.S = d.S || {};
+        var A = d.S.act = (d.S.act && typeof d.S.act === "object" && !Array.isArray(d.S.act)) ? d.S.act : {};
+        var k = C.turn === alvo ? chaveVez() : null;
+        if(k && A.turnoRef === k){ A.padUsed = (parseInt(A.padUsed, 10) || 0) - 1; }   // já é a vez dele: a ação entra agora
+        else { A.padBonus = (parseInt(A.padBonus, 10) || 0) + 1; }                       // entra quando a vez dele começar
+      }).then(function(){ return quem + " ganha +1 ação padrão" + (C.turn === alvo ? " neste turno" : " no próximo turno"); });
+    }
+    if(fx.t === "acerto"){
+      var p = part(alvo), n = Math.max(1, num(fx.n) || 1), t = Math.max(1, num(fx.d) || 1);
+      if(!p){ return Promise.reject(new Error(quem + " não está no tabuleiro.")); }
+      if(!addCond(p, (item || "Bônus") + " (+" + n + " acerto)", t, n)){ return Promise.reject(new Error("máximo de condições.")); }
+      return Promise.resolve(quem + " ganha +" + n + " no acerto por " + t + (t === 1 ? " turno" : " turnos"));
+    }
+    return Promise.reject(new Error("efeito desconhecido."));
+  }
+  /* Usou uma técnica de efeito: o mestre aplica na hora; o jogador manda um pedido para o mestre confirmar */
+  function fxResult(a, g, body, nome){
+    var fx = fxOf(g.cur, "tec", a.p.id), item = g.cur.n || "Técnica", res = el("div", "res");
+    res.appendChild(el("b", "", item)); res.appendChild(document.createTextNode(" → " + a.alvo + ": " + fxTxt(fx)));
+    res.appendChild(el("small", "", "Gastou: " + g.gasto.join(" · ")));
+    res.lastChild.style.cssText = "display:block;color:var(--muted);font-size:.82rem;margin-top:4px";
+    var note = el("div", "note"); res.appendChild(note); body.appendChild(res);
+    function sayN(t, c){ note.textContent = t; note.className = "note" + (c ? " " + c : ""); }
+    var texto = "✨ " + nome + " → " + a.alvo + ": " + item + " (" + fxTxt(fx) + ") · gastou " + g.gasto.join(", ");
+    dcRoll(a.p.id, "✨ **" + nome + "** → **" + a.alvo + "** — " + item + ": " + fxTxt(fx) + "\n-# Gastou: " + g.gasto.join(" · "), null);
+    if(fx.t === "cobertura"){
+      log("ataque",texto, {de: a.p.id, alvo: a.tid, item: item});
+      sayN("Escolha o ataque de cobertura contra " + a.alvo + " (não gasta ação):");
+      var atks = [FREE].concat(Array.isArray(g.d.S && g.d.S.ataques) ? g.d.S.ataques : []);
+      atks.forEach(function(x){
+        var why = whyNot(g.d, a.p, x, "atk", true), m = modOf(g.d, x.t || "CC") + acBonus(a.p.id);
+        var b = el("button", "opt", x.n || "Ataque"); b.type = "button";
+        b.appendChild(el("small", "", why ? "Indisponível: " + why : (x === FREE ? "Freestyle" : (x.t || "CC")) + " · d20 " + fmtMod(m)));
+        b.disabled = !!why;
+        b.addEventListener("click", function(){ useItem(a, x, "atk", body, true); });
+        body.appendChild(b);
+      });
+      return;
+    }
+    if(!a.tid){ sayN("Nenhuma peça no alvo: nada aplicado.", "err"); return; }
+    var dados = {ficha: a.tid, alvo_nome: a.alvo, de: a.p.id, item: item, fx: fx};
+    if(me.master){
+      applyFx(fx, a.tid, item).then(function(t){ sayN("Aplicado ✓ " + t, "ok"); log("ataque",texto + " · " + t, dados, "aplicado"); },
+        function(e){ sayN("Não foi possível aplicar: " + (e && e.message || e), "err"); });
+      return;
+    }
+    sayN("Enviando o pedido ao mestre…");
+    log("ataque",texto, dados, "pendente").then(function(row){
+      if(row){ sayN("Pedido enviado ao mestre ✓ Ele confirma no histórico do combate.", "ok"); }
+      else { sayN("Avise o mestre: " + item + " em " + a.alvo + " (" + fxTxt(fx) + ").", "err"); }
+    });
+  }
+  function useItem(a, it, kind, body, cob){
     body.querySelectorAll("button").forEach(function(b){ b.disabled = true; });
     var pid = a.p.id, nome = info(pid).nome || "Personagem", g = null;
     // grava com WW_FICHA.patch: lê na hora de gastar e só grava se ninguém mudou a ficha no meio-tempo
@@ -908,15 +1196,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         S.act = (S.act && typeof S.act === "object" && !Array.isArray(S.act)) ? S.act : {};
         if(C.turn === pid && window.WW_TURNO){ window.WW_TURNO.zerar(S.act, chaveVez()); }   // turno novo ainda não zerado
         d.S = S;
-        var why = whyNot(d, a.p, cur, kind); if(why){ throw new Error(why + "."); }
+        var why = whyNot(d, a.p, cur, kind, cob); if(why){ throw new Error(why + "."); }
         var ac = actOf(cur), gasto = [];
-        if(ac !== "livre"){
+        if(cob){ gasto.push("ataque de cobertura, sem ação"); }
+        else if(ac !== "livre"){
           var k = ac === "padrao" ? "pad" : "mov", mx = parseInt(S.act[k + "Max"], 10); mx = isNaN(mx) ? 1 : mx;
           var us = parseInt(S.act[k + "Used"], 10); us = isNaN(us) ? 0 : us;
           S.act[k + "Max"] = mx; S.act[k + "Used"] = Math.min(mx, us + 1);
         }
-        gasto.push(ACTN[ac]);
-        var e = kind === "tec" ? costEst(cur.c) : null;
+        if(!cob){ gasto.push(ACTN[ac]); }
+        var e = estOf(d, cur, kind);
         if(e){ d.est = String(Math.max(0, (num(d.est) || 0) - e)); gasto.push(e + " EST"); }
         var x = kind === "tec" ? costUses(cur.c) : null;
         if(x !== null){ d.uses = d.uses || {}; d.uses[cur.id] = Math.max(0, (d.uses[cur.id] || 0) - 1); gasto.push("1 uso"); }
@@ -926,38 +1215,163 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       g.d = res.data;
       return g;
     }).then(function(g){
-      var t = kind === "tec" ? "TC" : (g.cur.t || "CC"), m = modOf(g.d, t), r = die(20), tot = r + m;
+      if(fxOf(g.cur, kind, pid)){   // técnica de efeito: não rola d20
+        body.textContent = "";
+        fxResult(a, g, body, nome);
+        var ft0 = el("footer"); ft0.appendChild(el("span", "sp"));
+        var ok0 = el("button", "mini", "Fechar"); ok0.type = "button"; ok0.addEventListener("click", closeMenu); ft0.appendChild(ok0);
+        body.appendChild(ft0); (body.querySelector("button.opt:not([disabled])") || ok0).focus({preventScroll:true});
+        if(mira){ mira = false; $("mira").setAttribute("aria-pressed", "false"); }
+        if(me.master && F[pid]){ F[pid].est = num(g.d.est); syncInfo(pid); persist(); render(); }
+        return;
+      }
+      var bon = acBonus(pid), t = kind === "tec" ? "TC" : (g.cur.t || "CC"), m = modOf(g.d, t) + bon, r = die(20), tot = r + m, cr = r >= 19;   // crítico: 19 ou 20
       var rotulo = kind === "tec" ? "Técnica" : g.cur === FREE ? "Freestyle" : t;
       body.textContent = "";
       var res = el("div", "res");
-      var titulo = g.cur === FREE ? "Freestyle" : (g.cur.n || "Ataque") + " (" + rotulo + ")";
+      var titulo = (cob ? "Cobertura: " : "") + (g.cur === FREE ? "Freestyle" : (g.cur.n || "Ataque") + " (" + rotulo + ")") + (bon ? " [" + fmtMod(bon) + " de condição]" : "");
       res.appendChild(document.createTextNode(titulo + ": d20 [" + r + "] " + fmtMod(m) + " = "));
       res.appendChild(el("b", "", String(tot)));
-      if(r === 20){ res.appendChild(el("div", "crit", "Crítico! Acerto garantido e dano dobrado")); }
+      if(cr){ res.appendChild(el("div", "crit", "Crítico! Acerto garantido e +2 dados de dano")); }
       if(r === 1){ res.appendChild(el("div", "fail", "Falha crítica...")); }
       res.appendChild(el("small", "", "Gastou: " + g.gasto.join(" · ")));
       res.lastChild.style.cssText = "display:block;color:var(--muted);font-size:.82rem;margin-top:4px";
       var dc = el("small", "", ""); dc.style.cssText = "display:block;color:var(--muted);font-size:.82rem"; res.appendChild(dc);
       body.appendChild(res);
-      body.appendChild(damageBox(a, g, kind, r === 20));
+      body.appendChild(damageBox(a, g, kind, cr));
       var ft = el("footer"); ft.appendChild(el("span", "sp"));
       var ok = el("button", "mini", "Fechar"); ok.type = "button"; ok.addEventListener("click", closeMenu); ft.appendChild(ok);
       body.appendChild(ft); (body.querySelector(".dmg button") || ok).focus({preventScroll:true});
-      say("🎯 " + nome + " → " + a.alvo + ": " + (g.cur.n || "Ataque") + " = " + tot + (r === 20 ? " (crítico!)" : r === 1 ? " (falha crítica)" : ""), r === 1 ? "err" : "ok");
+      say("🎯 " + nome + " → " + a.alvo + ": " + (g.cur.n || "Ataque") + " = " + tot + (cr ? " (crítico!)" : r === 1 ? " (falha crítica)" : ""), r === 1 ? "err" : "ok");
       if(mira){ mira = false; $("mira").setAttribute("aria-pressed", "false"); }
       if(me.master && F[pid]){ F[pid].est = num(g.d.est); syncInfo(pid); persist(); render(); }
       log("ataque", "🎯 " + nome + " → " + a.alvo + " (" + a.dist + (a.dist === 1 ? " casa" : " casas") + "): " + titulo + " · d20 [" + r + "] " + fmtMod(m) + " = " + tot +
-        (r === 20 ? " · crítico!" : r === 1 ? " · falha crítica" : "") + " · gastou " + g.gasto.join(", "),
-        {de: pid, alvo: a.tid, d20: r, total: tot, item: g.cur.n || ""});
+        (cr ? " · crítico!" : r === 1 ? " · falha crítica" : "") + " · gastou " + g.gasto.join(", "),
+        {de: pid, alvo: a.tid, d20: r, total: tot, item: g.cur.n || "", anim: animKind(t)});
+      if(a.tid){ animar(animKind(t), pid, a.tid); }
       // Discord: mesmo canal das rolagens da ficha (respeita a opção "Enviar rolagens" deste navegador)
       dcRoll(pid, "🎯 **" + nome + "** → **" + a.alvo + "** (" + a.dist + (a.dist === 1 ? " casa" : " casas") + ") — " + titulo + ": d20 [" + r + "] " + fmtMod(m) + " = **" + tot + "**" +
-        (r === 20 ? "\n✨ Crítico! Acerto garantido e dano dobrado" : r === 1 ? "\n💀 Falha crítica..." : "") + "\n-# Gastou: " + g.gasto.join(" · "), dc);
+        (cr ? "\n✨ Crítico! Acerto garantido e +2 dados de dano" : r === 1 ? "\n💀 Falha crítica..." : "") + "\n-# Gastou: " + g.gasto.join(" · "), dc);
     }).catch(function(e){
       body.textContent = "";
       body.appendChild(el("p", "empty", "Não foi possível usar: " + (e && e.message || e)));
       var ft = el("footer"); ft.appendChild(el("span", "sp"));
       var ok = el("button", "mini", "Fechar"); ok.type = "button"; ok.addEventListener("click", closeMenu); ft.appendChild(ok);
       body.appendChild(ft);
+    });
+  }
+
+  /* =====================================================================
+     Animação de ataque (vista por todos):
+       cc → quem bate avança até o alvo e volta; o alvo treme com o impacto
+       cd → um tiro sai de quem atira (que dá um coice) até o alvo, que treme
+       en → Técnica e Freestyle: uma esfera de energia, como o tiro
+     Quem ataca vê na hora; os outros veem pelo histórico (registro do ataque com dados.anim).
+     O tabuleiro é redesenhado a toda hora, então cada token novo retoma a animação
+     no ponto certo (animation-delay negativo) e os tiros (.fxl) não são apagados.
+     ===================================================================== */
+  var ANIMS = [], animMax = 0;
+  var semMov = false; try { semMov = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(e){}
+  function animKind(t){ return t === "CD" ? "cd" : t === "CC" ? "cc" : "en"; }
+  /* Linha do tempo de cada tipo (ms desde o clique):
+       cc: recua 0–135 · avança 135–245 · IMPACTO 245 · segura · volta até 780
+       cd: coice e clarão do cano 0–120 · tiro sai em 60 · IMPACTO quando chega
+       en: carrega a esfera 0–300 · esfera sai em 300 · EXPLOSÃO quando chega */
+  var CC_DUR = 780, CC_HIT = 245;
+  function fxAt(cls, x, y, delay, extra){   // elemento de efeito centrado numa casa (x, y em casas, podem ser frações)
+    var e = el("div", "fxl " + cls);
+    e.style.left = "calc(var(--cell) * " + x + ")"; e.style.top = "calc(var(--cell) * " + y + ")";
+    if(delay){ e.style.setProperty("--fx-dl", delay + "ms"); }
+    if(extra){ extra(e); }
+    board.appendChild(e); return e;
+  }
+  /* Impacto: clarão, anéis e faíscas espalhando para a frente (ou para todo lado, na energia) */
+  function burst(k, x, y, T, ang){
+    var out = [];
+    out.push(fxAt("fx-flash " + k, x, y, T));
+    out.push(fxAt("fx-ring " + k, x, y, T));
+    if(k === "en"){ out.push(fxAt("fx-ring en big", x, y, T + 90)); }
+    var n = k === "en" ? 14 : 9;
+    for(var i = 0; i < n; i++){
+      var a = k === "en" ? (i / n) * 2 * Math.PI + Math.random() * .3 : ang + (Math.random() - .5) * 2.6;
+      var dist = (k === "en" ? .8 : .55) + Math.random() * .6;
+      out.push(fxAt("fx-sp " + k, x, y, T + Math.random() * 40, function(e){
+        e.style.transform = "rotate(" + a + "rad)";
+        var s = el("i"); s.style.setProperty("--fx-sd", String(dist)); e.appendChild(s);
+      }));
+    }
+    return out;
+  }
+  function shakeBoard(T, amp, dur){
+    if(!board.animate){ return; }
+    var f = [], n = 7;
+    for(var i = 0; i <= n; i++){
+      var m = i === n ? 0 : amp * (1 - i / n);
+      f.push({transform: "translate(" + ((Math.random() * 2 - 1) * m).toFixed(1) + "px," + ((Math.random() * 2 - 1) * m).toFixed(1) + "px)"});
+    }
+    try { board.animate(f, {duration: dur, delay: T, easing: "linear"}); } catch(e){}
+  }
+  function animar(k, de, alvo){
+    var a = part(de), b = part(alvo);
+    if(semMov || !a || !b || de === alvo){ return; }
+    var dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
+    var S = k === "cc" ? 0 : k === "cd" ? 60 : 300;   // quando o tiro/esfera sai
+    var T = k === "cc" ? CC_HIT : S + Math.min(k === "cd" ? 420 : 520, (k === "cd" ? 90 : 150) + (k === "cd" ? 26 : 34) * L);   // quando chega
+    var an = {k: k, de: de, alvo: alvo, t0: Date.now(), T: T, dx: dx, dy: dy, L: L};
+    ANIMS = ANIMS.filter(function(x){ return Date.now() - x.t0 < x.T + 900; });
+    ANIMS.push(an);
+    var ax = a.x + .5, ay = a.y + .5, bx = b.x + .5, by = b.y + .5, ux = dx / L, uy = dy / L, fx = [];
+    if(k === "cc"){
+      fx.push(fxAt("fx-slash", bx - ux * .15, by - uy * .15, T, function(e){ e.style.transform = "rotate(" + (ang - Math.PI / 4) + "rad)"; }));
+    } else {
+      if(k === "cd"){ fx.push(fxAt("fx-muzzle", ax + ux * .5, ay + uy * .5, 30, function(e){ e.style.transform = "rotate(" + ang + "rad)"; })); }
+      else { fx.push(fxAt("fx-charge", ax, ay, 0)); }
+      fx.push(fxAt("fx-shot " + k, ax, ay, S, function(e){
+        e.style.transform = "rotate(" + ang + "rad)"; e.style.setProperty("--fx-d", String(L));
+        var bl = el("div", "b"); bl.style.animationDuration = (T - S) + "ms"; e.appendChild(bl);
+      }));
+    }
+    fx = fx.concat(burst(k, bx - ux * .2, by - uy * .2, T, ang));
+    shakeBoard(T, k === "en" ? 7 : k === "cc" ? 5 : 3, k === "en" ? 320 : 240);
+    [de, alvo].forEach(function(id){ var t = board.querySelector('.tok[data-id="' + id + '"]'); if(t){ tokAnim(t, id); } });
+    setTimeout(function(){
+      fx.forEach(function(e){ e.remove(); });
+      [de, alvo].forEach(function(id){ var t = board.querySelector('.tok[data-id="' + id + '"]'); if(t){ tokAnim(t, id); } });
+    }, Math.max(T + 900, k === "cc" ? CC_DUR + 50 : 0));
+  }
+  /* Põe no token a animação em andamento (se houver), retomando do ponto em que está */
+  function tokAnim(t, id){
+    t.classList.remove("fx-lunge", "fx-recoil", "fx-charge", "fx-hit");
+    t.style.animationDelay = "";
+    var now = Date.now(), an = null;
+    ANIMS.forEach(function(x){ if((x.de === id || x.alvo === id) && now - x.t0 < Math.max(x.T + 650, x.k === "cc" ? CC_DUR : 0)){ an = x; } });
+    if(!an){ return; }
+    var el0 = now - an.t0, ux = an.dx / an.L, uy = an.dy / an.L;
+    if(an.alvo === id){   // empurrado na direção do golpe
+      var kb = an.k === "en" ? .4 : an.k === "cc" ? .32 : .22;
+      t.style.setProperty("--kx", String(ux * kb)); t.style.setProperty("--ky", String(uy * kb));
+      t.classList.add("fx-hit"); t.style.animationDelay = (an.T - el0) + "ms";
+    } else if(an.k === "cc"){
+      var f = Math.max(0, an.L - .6) / an.L;   // para um pouco antes do centro do alvo
+      t.style.setProperty("--fx-x", String(an.dx * f)); t.style.setProperty("--fx-y", String(an.dy * f));
+      t.style.setProperty("--bx", String(-ux * .2)); t.style.setProperty("--by", String(-uy * .2));
+      t.classList.add("fx-lunge"); t.style.animationDelay = (-el0) + "ms";
+    } else if(an.k === "cd"){
+      t.style.setProperty("--bx", String(-ux * .24)); t.style.setProperty("--by", String(-uy * .24));
+      t.classList.add("fx-recoil"); t.style.animationDelay = (-el0) + "ms";
+    } else {
+      t.style.setProperty("--bx", String(-ux * .12)); t.style.setProperty("--by", String(-uy * .12));
+      t.classList.add("fx-charge"); t.style.animationDelay = (-el0) + "ms";
+    }
+  }
+  /* Ataques de outras pessoas, que chegam pelo histórico */
+  function animDoLog(rows, primeira){
+    var novos = rows.filter(function(e){ return e.id > animMax; });
+    rows.forEach(function(e){ if(e.id > animMax){ animMax = e.id; } });
+    if(primeira){ return; }
+    novos.reverse().forEach(function(e){
+      var d = e.dados || {}, idade = Date.now() - new Date(e.criado_em).getTime();
+      if(e.tipo === "ataque" && d.anim && d.de && d.alvo && e.autor !== me.id && !(idade > 20000)){ animar(d.anim, d.de, d.alvo); }
     });
   }
 
@@ -984,20 +1398,20 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     if(n < 1 || n > 100 || sd < 2){ return null; }
     return {n:n, sides:sd, flat:flat};
   }
-  function dmgOf(cur, kind){
-    if(cur === FREE){ return null; }
+  function dmgOf(cur, kind, d){
+    if(cur === FREE){ return temFruta(d) ? parseDmg(d.S.ident.fsDano) : null; }   // campo "Dano do Freestyle" da ficha (só com Akuma no Mi)
     return kind === "tec" ? parseDmg(cur.d) : (parseDmg(cur.d) || parseDmg(cur.dm));
   }
   function damageBox(a, g, kind, crit){
-    var box = el("div", "dmg"), p = dmgOf(g.cur, kind), pid = a.p.id, nome = info(pid).nome || "Personagem";
+    var box = el("div", "dmg"), p = dmgOf(g.cur, kind, g.d), pid = a.p.id, nome = info(pid).nome || "Personagem";
     var item = g.cur === FREE ? "Freestyle" : (g.cur.n || "Ataque");
     box.appendChild(el("div", "tt", a.tid ? "Dano em " + a.alvo : "Dano (casa vazia: nada será aplicado)"));
     var out = el("div", "out"), note = el("div", "note"); out.hidden = true; note.hidden = true;
     if(p){
       var fmt = p.n + "d" + p.sides + (p.flat ? fmtMod(p.flat) : "");
-      var bt = el("button", "gd", "⚔ Rolar dano " + fmt + (crit ? " ×2 (crítico)" : "")); bt.type = "button";
+      var bt = el("button", "gd", "⚔ Rolar dano " + fmt + (crit ? " +2 dados (crítico)" : "")); bt.type = "button";
       bt.addEventListener("click", function(){
-        var nd = crit ? p.n * 2 : p.n, rolls = [], sum = 0;
+        var nd = crit ? p.n + 2 : p.n, rolls = [], sum = 0;
         for(var i = 0; i < nd; i++){ var x = die(p.sides); rolls.push(x); sum += x; }
         done(Math.max(0, sum + p.flat), nd + "d" + p.sides + " [" + rolls.join(", ") + "]" + (p.flat ? " " + fmtMod(p.flat) : "") + (crit ? " (crítico)" : ""));
       });
@@ -1063,6 +1477,17 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   }
   function applyPending(e){
     var d = e.dados || {}, v = Math.abs(num(d.valor) || 0), campo = d.campo === "est" ? "est" : "hp";
+    if(d.fx){   // pedido de efeito de técnica (ex.: Blitzkrieg, Ponto Fraco)
+      if(!d.ficha){ return Promise.reject(new Error("pedido sem alvo.")); }
+      return claimLog(e.id, "pendente", "aplicado").then(function(){
+        return applyFx(d.fx, d.ficha, d.item).then(function(t){
+          var nd = {}; Object.keys(d).forEach(function(k){ nd[k] = d[k]; }); nd.resultado = t;
+          return sb.from("combate_log").update({dados: nd}).eq("id", e.id).then(function(){ logSoon(); return t; });
+        }, function(err){
+          return sb.from("combate_log").update({estado: "pendente"}).eq("id", e.id).then(function(){ logSoon(); throw err; });
+        });
+      });
+    }
     if(!d.ficha || !v){ return Promise.reject(new Error("pedido sem alvo ou sem valor.")); }
     return claimLog(e.id, "pendente", "aplicado").then(function(){
       return changeStat(d.ficha, campo, -v).then(function(res){
@@ -1112,10 +1537,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       var rows = r.data || [];
       if(me.master && logLoaded){
         rows.forEach(function(e){
-          if(e.estado === "pendente" && !pendSeen[e.id] && e.autor !== me.id){ say("📨 Pedido de dano: " + e.texto + ". Confirme no histórico.", "ok"); }
+          if(e.estado === "pendente" && !pendSeen[e.id] && e.autor !== me.id){ say("📨 Pedido de " + (e.dados && e.dados.fx ? "efeito" : "dano") + ": " + e.texto + ". Confirme no histórico.", "ok"); }
         });
       }
       rows.forEach(function(e){ if(e.estado === "pendente"){ pendSeen[e.id] = true; } });
+      animDoLog(rows, !logLoaded);   // ataques dos outros: animação no tabuleiro
       logLoaded = true;
       if(JSON.stringify(rows) !== JSON.stringify(LOG)){ LOG = rows; renderLog(); }
     }, function(){ logBusy = false; });
@@ -1142,12 +1568,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       if(e.estado === "pendente"){
         la.appendChild(el("span", "tag wait", "aguardando o mestre"));
         if(me.master){
-          la.appendChild(logBtn("Aplicar " + (num(dd.valor) || 0) + (dd.alvo_nome ? " em " + dd.alvo_nome : ""), "pri", applyPending, e));
+          la.appendChild(logBtn(dd.fx ? "Aplicar efeito" + (dd.alvo_nome ? " em " + dd.alvo_nome : "") : "Aplicar " + (num(dd.valor) || 0) + (dd.alvo_nome ? " em " + dd.alvo_nome : ""), "pri", applyPending, e));
           la.appendChild(logBtn("Recusar", "mini", refusePending, e));
         }
       } else if(e.estado === "aplicado"){
         var oculto = !me.master && (dd.npc || (dd.ficha && info(dd.ficha).npc));   // Vida de NPC: os jogadores não veem os números
-        la.appendChild(el("span", "tag ok", !oculto && dd.antes !== undefined && dd.depois !== undefined ? "aplicado: " + dd.antes + " → " + dd.depois : "aplicado"));
+        la.appendChild(el("span", "tag ok", dd.resultado ? "aplicado: " + dd.resultado : !oculto && dd.antes !== undefined && dd.depois !== undefined ? "aplicado: " + dd.antes + " → " + dd.depois : "aplicado"));
         if(me.master && num(dd.delta)){ la.appendChild(logBtn("Desfazer", "mini", undoEntry, e)); }
       } else if(e.estado === "recusado"){ la.appendChild(el("span", "tag no", "recusado")); }
       else if(e.estado === "desfeito"){ la.appendChild(el("span", "tag no", "desfeito")); }
@@ -1158,12 +1584,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   }
 
   /* ---- Condições (só o mestre põe e tira) ---- */
-  function addCond(p, n, t){
+  function addCond(p, n, t, ac){
     p.cond = condsOf(p.cond);
-    if(p.cond.length >= 12){ say("Máximo de 12 condições por peça.", "err"); return; }
+    if(p.cond.length >= 12){ say("Máximo de 12 condições por peça.", "err"); return false; }
     var c = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n: n.slice(0, 40), t: t};
+    if(ac){ c.ac = ac; }
     p.cond.push(c); persist(); render(true);
     log("condicao", "🌀 " + (info(p.id).nome || "Personagem") + ": + " + condTxt(c), {ficha: p.id, cond: c.n, t: t});
+    return true;
   }
   function removeCond(p, cid){
     var c = condsOf(p.cond).filter(function(x){ return x.id === cid; })[0]; if(!c){ return; }
@@ -1181,6 +1609,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var i = info(p.id), mv = canMove(p), t = mkPic(i, "tok"), cs = condsOf(p.cond);
     var ctx = cs.length ? " — " + cs.map(condTxt).join(", ") : "";
     if(cs.length){ t.appendChild(el("span", "cb", String(cs.length))); }
+    var an = andou(p), rest = an ? deslRest(p) : null;
+    if(rest !== null){   // andou neste turno: mostra o deslocamento que sobra
+      var db = el("span", "dl" + (rest === 0 ? " zero" : ""), String(rest));
+      db.title = "Deslocamento restante: " + rest + " (andou " + an + ")"; t.appendChild(db);
+      ctx += " — deslocamento restante " + rest;
+    }
+    if(i.aw){ t.classList.add("aw"); ctx += " — despertado"; }
+    tokAnim(t, p.id);
     t.setAttribute("data-id", p.id);
     t.tabIndex = 0; t.setAttribute("role", "button");
     t.setAttribute("aria-label", (i.nome || "Ficha") + ctx + ", coluna " + (p.x + 1) + ", linha " + (p.y + 1) + (mv ? ". Use as setas para mover." : ""));
@@ -1218,7 +1654,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     function end(ev){
       if(!drag || drag.t !== t){ return; }
       var d = drag; drag = null; t.classList.remove("drag");
-      if(d.moved && ev.type === "pointerup"){ var c = cellFromEvent(ev); moveTo(p, c.x, c.y); }
+      if(d.moved && ev.type === "pointerup"){
+        var c0 = clampCell(cellFromEvent(ev)), c = travar(p, c0);
+        if(c.x !== c0.x || c.y !== c0.y){ say("Parou no limite do deslocamento deste turno.", "err"); }
+        moveTo(p, c.x, c.y);
+      }
       if(pendingRemote){ var pr = pendingRemote; pendingRemote = null; onRow(pr); }
       select(p.id);
     }
@@ -1254,7 +1694,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       nums.appendChild(hv);
     } else { nums.appendChild(hv); nums.appendChild(ev); }
     if(i.npc && me.master){ var nt = el("small", "", "NPC"); nt.style.color = "var(--gold)"; nm.appendChild(nt); }
-    if(i.desl){ var dv = el("span"); dv.appendChild(document.createTextNode("Desl ")); dv.appendChild(el("b", "", String(i.desl))); nums.appendChild(dv); }
+    if(i.desl){
+      var dv = el("span"), an = andou(p);
+      dv.appendChild(document.createTextNode("Desl "));
+      dv.appendChild(el("b", "", an ? deslRest(p) + "/" + i.desl : String(i.desl)));
+      if(an){ dv.title = "Andou " + an + (an === 1 ? " casa" : " casas") + " neste turno"; }
+      nums.appendChild(dv);
+    }
     who.appendChild(nm); who.appendChild(nums);
     var cs = condsOf(p.cond);
     if(cs.length){
@@ -1346,7 +1792,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   function render(force){
     var ae = document.activeElement;
     var focusId = ae && ae.classList && ae.classList.contains("tok") ? ae.getAttribute("data-id") : null;
-    board.textContent = "";
+    Array.prototype.slice.call(board.children).forEach(function(c){ if(!c.classList.contains("fxl")){ c.remove(); } });   // tiros em andamento ficam
     if(C.bg){ board.appendChild(bgLayer(C.bg)); }
     C.parts.forEach(function(p){ board.appendChild(mkToken(p)); });
     drawReach(); drawAim(); zerarVez();
@@ -1380,6 +1826,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         : "Arraste a peça do seu personagem (borda verde) ou use as setas · botão direito e arraste para atacar.";
     }
     $("mira").hidden = !me.master && !(ROW.ativo && C.parts.some(function(p){ return info(p.id).owner === me.id; }));
+    var minhaVez = !me.master && ROW.ativo && !!C.turn && !!part(C.turn) && info(C.turn).owner === me.id;
+    $("pass-bar").hidden = !minhaVez;
+    if(minhaVez && $("pass").getAttribute("data-t") !== turnKey()){ $("pass").disabled = false; $("pass").setAttribute("data-t", turnKey()); }
+    /* barra de turno em cima do tabuleiro: mestre controla a iniciativa; jogador passa a própria vez */
+    $("tturn").hidden = !(me.master ? C.parts.length : ROW.ativo && C.turn);
+    $("tt-nm").textContent = C.turn && C.info[C.turn] ? "Rodada " + C.round + " · vez de " + info(C.turn).nome : (me.master ? "Combate não começou" : "");
+    $("pass2").hidden = !minhaVez; $("pass2").disabled = $("pass").disabled;
+    if(me.master){
+      $("next2").textContent = $("next").textContent; $("next2").disabled = $("next").disabled; $("prev2").disabled = $("prev").disabled;
+    }
   }
 
   /* ---- Linha do combate (Supabase) ---- */
@@ -1396,7 +1852,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         // posições movidas pelos jogadores entram; o resto o mestre controla
         re.parts.forEach(function(rp){
           var p = part(rp.id);
-          if(p && !movedLocal[p.id]){ p.x = rp.x; p.y = rp.y; }
+          if(p && !movedLocal[p.id]){
+            p.x = rp.x; p.y = rp.y;
+            if(rp.at){ p.an = rp.an; p.at = rp.at; }   // casas andadas contadas pela função mover_peca
+          }
         });
         // turno passado pelo botão do Discord (o bot também desconta as condições de quem terminou a vez)
         if((re.turn !== (last.turn || null) || re.round !== (last.round || 1)) && !saveT && !saving){
@@ -1444,6 +1903,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       o.npc = !!f.npc; o.temp = !!f.temp;
       if(f.portrait !== undefined){ o.portrait = f.portrait || ""; }
       o.desl = deslOf(f);
+      o.aw = f.aw === true || f.aw === "true";   // despertado: aura no token
       if(!busy[f.id]){   // não sobrescreve um valor que o mestre acabou de mudar
         o.hp = num(f.hp); o.hpm = num(f.hpm); o.est = num(f.est); o.estm = num(f.estm);
       }
