@@ -112,6 +112,7 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
 .bgp .st b{color:var(--ink)}
 .tok{position:absolute;width:calc(var(--cell) - 4px);height:calc(var(--cell) - 4px);margin:2px;border-radius:50%;border:2px solid var(--sea);background:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--cell) * .38);color:var(--ink);user-select:none;-webkit-user-select:none;transition:left .12s,top .12s}
 .tok.mv{cursor:grab;touch-action:none}
+.tok{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .tok img{width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
 .tok .cb{position:absolute;top:-5px;right:-6px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--red);color:#fff;font-size:10px;line-height:15px;text-align:center;font-weight:700;pointer-events:none;box-shadow:0 0 0 1px var(--panel)}
 .tok.drag{cursor:grabbing;transition:none;z-index:5;box-shadow:0 4px 12px rgba(0,0,0,.4)}
@@ -884,7 +885,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     return {x: Math.floor((ev.clientX - r.left) / zoom), y: Math.floor((ev.clientY - r.top) / zoom)};
   }
   /* =====================================================================
-     Mira: botão direito na peça e arrastar até o alvo (no celular: botão Mirar).
+     Mira: botão direito na peça e arrastar até o alvo. No celular: segurar a própria peça
+     parada por um instante (vibra) e arrastar até o alvo, ou usar o botão Mirar.
      A seta segue o grid; a distância conta reto 1 e diagonal 2 (igual ao movimento).
      Ao soltar, escolhe um ataque ou técnica: gasta a ação e o EST na ficha e rola só o ataque.
      Jogador: só a própria peça; fora do próprio turno, só o que for ação livre. Mestre: livre.
@@ -894,6 +896,34 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   /* Freestyle: só no combate, sempre disponível (d20 + Freestyle, ação padrão, sem custo) */
   var FREE = {id:"__freestyle", n:"Freestyle", t:"FS", act:"padrao"};
   function canAim(p){ return me.master || (ROW.ativo && info(p.id).owner === me.id); }
+  /* Celular: segurar a peça parada por HOLD_MS ativa a mira (como o botão direito).
+     Se o dedo andar antes disso, é um arraste normal (mover a peça). */
+  var hold = null, HOLD_MS = 450, HOLD_TOL = 10;
+  function cancelHold(){ if(hold){ clearTimeout(hold.timer); hold = null; } }
+  function armHold(p, t, ev){
+    cancelHold();
+    hold = {p: p, t: t, id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x: ev.clientX, y: ev.clientY};
+    hold.timer = setTimeout(function(){
+      var h = hold; hold = null;
+      if(!h || aim){ return; }
+      if(drag && drag.t === h.t){
+        if(drag.moved){ return; }
+        drag = null; h.t.classList.remove("drag");
+      }
+      try { if(navigator.vibrate){ navigator.vibrate(30); } } catch(e){}
+      startAim(h.p, {pointerId: h.id});
+      if(aim){ aim.to = clampCell(cellFromEvent({clientX: h.x, clientY: h.y})); drawAim(); }
+      say("Mira ativada: arraste até o alvo e solte para escolher o ataque.", "ok");
+    }, HOLD_MS);
+  }
+  document.addEventListener("pointermove", function(ev){
+    if(!hold || ev.pointerId !== hold.id){ return; }
+    hold.x = ev.clientX; hold.y = ev.clientY;
+    if(Math.abs(ev.clientX - hold.sx) + Math.abs(ev.clientY - hold.sy) > HOLD_TOL){ cancelHold(); }
+  }, true);
+  ["pointerup", "pointercancel"].forEach(function(t){
+    document.addEventListener(t, function(ev){ if(hold && ev.pointerId === hold.id){ cancelHold(); } }, true);
+  });
   function setMira(on){ mira = on; $("mira").setAttribute("aria-pressed", String(on)); render(); }
   $("mira").addEventListener("click", function(){ setMira(!mira); });
   function die(n){
@@ -1635,6 +1665,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         return;
       }
       if(ev.button !== 0){ return; }
+      if(ev.pointerType !== "mouse" && canAim(p)){ armHold(p, t, ev); }   // celular: segurar = mirar
       if(!mv){ select(p.id); return; }
       ev.preventDefault(); t.focus({preventScroll:true});
       if(sel !== p.id){
@@ -1647,7 +1678,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     t.addEventListener("pointermove", function(ev){
       if(!drag || drag.t !== t){ return; }
       var dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
-      if(!drag.moved && Math.abs(dx) + Math.abs(dy) < 4){ return; }
+      if(!drag.moved && Math.abs(dx) + Math.abs(dy) < (ev.pointerType === "mouse" ? 4 : HOLD_TOL)){ return; }
       drag.moved = true; t.classList.add("drag");
       t.style.left = (drag.ox + dx) + "px"; t.style.top = (drag.oy + dy) + "px";
     });
@@ -1816,14 +1847,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       $("start").hidden = ROW.ativo; $("start").disabled = !C.parts.length;
       $("end").disabled = !ROW.ativo && !C.parts.length;
       $("hint").textContent = mira ? "Mirar: arraste de uma peça até o alvo e solte para escolher o ataque."
-        : "Tabuleiro 20 × 20 · clique numa peça para ver o alcance · arraste ou use as setas · botão direito e arraste para atacar";
+        : "Tabuleiro 20 × 20 · clique numa peça para ver o alcance · arraste ou use as setas · botão direito (no celular: segure a peça) e arraste para atacar";
     } else {
       var own = C.parts.some(function(p){ return info(p.id).owner === me.id; });
       myLinks();
       $("hint").textContent = !ROW.ativo ? "Nenhum combate no momento. Quando o mestre iniciar, ele aparece aqui."
         : !own ? "Você está assistindo ao combate."
         : mira ? "Mirar: arraste da sua peça até o alvo e solte para escolher o ataque."
-        : "Arraste a peça do seu personagem (borda verde) ou use as setas · botão direito e arraste para atacar.";
+        : "Arraste a peça do seu personagem (borda verde) ou use as setas · para atacar: botão direito, ou no celular segure a peça, e arraste até o alvo.";
     }
     $("mira").hidden = !me.master && !(ROW.ativo && C.parts.some(function(p){ return info(p.id).owner === me.id; }));
     var minhaVez = !me.master && ROW.ativo && !!C.turn && !!part(C.turn) && info(C.turn).owner === me.id;
