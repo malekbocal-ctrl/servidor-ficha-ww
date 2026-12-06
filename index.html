@@ -359,7 +359,21 @@ h2.hrow .btn:hover{background:var(--gold);color:var(--panel)}
       location.href = "ficha.html?id=" + encodeURIComponent(r.data.id);
     });
   });
-  $("out").addEventListener("click", function(){ sb.auth.signOut(); });
+  /* Sair: só neste navegador (scope local, não depende do servidor). Se o Supabase der erro
+     (sessão expirada) ou travar, apaga a sessão salva à força e volta para a tela de login. */
+  $("out").addEventListener("click", function(){
+    var b = $("out"), feito = false;
+    b.disabled = true;
+    function fim(forcar){
+      if(feito){ return; } feito = true;
+      if(forcar){
+        try { Object.keys(localStorage).forEach(function(k){ if(/^sb-.*-auth-token/.test(k)){ localStorage.removeItem(k); } }); } catch(e){}
+      }
+      b.disabled = false; render(null);
+    }
+    setTimeout(function(){ fim(true); }, 4000);
+    sb.auth.signOut({scope: "local"}).then(function(r){ fim(!!(r && r.error)); }, function(){ fim(true); });
+  });
 
   // ---- mestre: canais do bot do Discord ----
   var DCQ = ["combate", "rolagens", "status"], dcSaved = null;
