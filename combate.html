@@ -70,7 +70,7 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
 .tturn .pri{padding:6px 12px}
 .wrap{overflow:auto;width:fit-content;max-width:100%;max-height:calc(100vh - 160px);border:2px solid var(--ink);background:var(--panel)}
 .board{box-shadow:inset -1px -1px 0 var(--grid)}
-.board{position:relative;width:calc(var(--cell) * 20);height:calc(var(--cell) * 20);
+.board{position:relative;width:calc(var(--cell) * 12);height:calc(var(--cell) * 12);
   background-color:var(--panel);
   --grid:color-mix(in srgb,var(--muted) 45%,transparent);
   background-image:linear-gradient(to right,var(--grid) 1px,transparent 1px),linear-gradient(to bottom,var(--grid) 1px,transparent 1px);
@@ -373,7 +373,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <label>Encaixe
         <select id="bg-fit">
           <option value="largura">Manter a proporção</option>
-          <option value="esticar">Esticar nas 20 × 20 casas</option>
+          <option value="esticar">Esticar nas 12 × 12 casas</option>
         </select>
       </label>
       <label title="Quantas casas do tabuleiro a imagem ocupa na horizontal">Largura (casas) <input id="bg-w" type="number" min="1" max="80" step="0.5"></label>
@@ -405,7 +405,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         <span id="zv">100%</span>
         <button id="zi" class="mini" type="button" aria-label="Aumentar o zoom">+</button>
       </div>
-      <div class="wrap"><div id="board" class="board" role="application" aria-label="Tabuleiro de 20 por 20 casas"></div></div>
+      <div class="wrap"><div id="board" class="board" role="application" aria-label="Tabuleiro de 12 por 12 casas"></div></div>
     </section>
 
     <aside class="ctl" aria-label="Controlador de combate">
@@ -477,7 +477,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <label>Quantidade <input id="nf-qtd" type="number" min="1" max="12" value="1" inputmode="numeric"></label>
       <label>Vida <input id="nf-vida" type="number" min="1" max="9999" value="30" inputmode="numeric"></label>
       <label>Estamina <input id="nf-est" type="number" min="0" max="9999" value="0" inputmode="numeric"></label>
-      <label>Deslocamento <input id="nf-desl" type="number" min="0" max="40" value="5" inputmode="numeric"></label>
+      <label>Deslocamento (m) <input id="nf-desl" type="number" min="0" max="60" value="5" inputmode="numeric"></label>
       <label>Acerto (d20 +) <input id="nf-acerto" type="number" min="-10" max="50" value="5" inputmode="numeric"></label>
       <label>Dano <input id="nf-dano" type="text" maxlength="20" value="1d6" placeholder="ex.: 2d6+3"></label>
       <label class="nfw nfc"><input id="nf-salvar" type="checkbox"> Guardar na lista de NPCs (sem isso, é apagado quando o combate for encerrado)</label>
@@ -506,7 +506,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <script src="common.js?v=7"></script>
 <script>
 (function(){
-  var N = 20, OLDKEY = "wanted-warriors-combate", ZKEY = "wanted-warriors-combate-zoom", SEEN = "wanted-warriors-combate-visto";
+  /* Tabuleiro de N × N casas; cada casa vale M_CASA metros (9 m = 6 casas) */
+  var N = 12, M_CASA = 1.5;
+  function casasDe(m){ return Math.floor(m / M_CASA + 1e-9); }   // metros de deslocamento → casas inteiras
+  function fmtM(m){ return String(Math.round(m * 10) / 10).replace(".", ",") + " m"; }
+  function casasTxt(c){ return c + (c === 1 ? " casa" : " casas") + " (" + fmtM(c * M_CASA) + ")"; }
+  var OLDKEY = "wanted-warriors-combate", ZKEY = "wanted-warriors-combate-zoom", SEEN = "wanted-warriors-combate-visto";
   function $(id){ return document.getElementById(id); }
   function el(t, c, txt){ var e = document.createElement(t); if(c){ e.className = c; } if(txt !== undefined){ e.textContent = txt; } return e; }
   function num(v){ var n = parseInt(v, 10); return isNaN(n) ? null : n; }
@@ -781,7 +786,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     if(p.x === x && p.y === y){ return true; }
     var lim = limite(p);
     if(lim !== null && !reachOf(p, lim).some(function(c){ return c.x === x && c.y === y; })){
-      say("Deslocamento insuficiente: " + (lim === 0 ? "não sobra nenhuma casa" : "sobram " + lim + (lim === 1 ? " casa" : " casas")) + " neste turno.", "err");
+      say("Deslocamento insuficiente: " + (lim === 0 ? "não sobra nenhuma casa" : "sobram " + casasTxt(lim)) + " neste turno.", "err");
       return false;
     }
     /* Primeiro passo na própria vez: gasta a ação de movimento (na ficha) antes de andar.
@@ -844,8 +849,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     return best || {x:p.x, y:p.y};
   }
   function andou(p){ return p && p.at === turnKey() ? (num(p.an) || 0) : 0; }
+  /* info.desl está em metros (5 + AGI, como na ficha); o limite no tabuleiro é em casas de 1,5 m */
+  function deslCasas(p){ var d = num(info(p.id).desl); return d === null ? null : casasDe(d); }
   function deslRest(p){
-    var d = num(info(p.id).desl);
+    var d = deslCasas(p);
     return d === null ? null : Math.max(0, d - andou(p));
   }
   function select(id){ sel = id; render(); }
@@ -999,7 +1006,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       g.appendChild(svgEl("polygon", {"class":"hd", points:[tip.x + "," + tip.y, (base.x + px) + "," + (base.y + py), (base.x - px) + "," + (base.y - py)].join(" ")}));
       s.appendChild(g);
       var lb = svgEl("text", {"class":"lb", x:Math.min(N - .2, Math.max(.2, b.x + .5)), y:(b.y < 1 || (ue.y > 0 && b.y < N - 1)) ? b.y + 1.45 : b.y - .18, "text-anchor":"middle"});   // longe de onde a seta chega
-      lb.textContent = dist(a, b) + (dist(a, b) === 1 ? " casa" : " casas");
+      lb.textContent = fmtM(dist(a, b) * M_CASA);
       s.appendChild(lb);
     }
     board.appendChild(s);
@@ -1106,7 +1113,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     a.alvo = alvo; a.dist = d; a.tid = tp ? tp.id : null;
     menuEl = el("div", "amenu"); menuEl.setAttribute("role", "dialog"); menuEl.setAttribute("aria-label", "Escolher ataque");
     var hd = el("header", "", who + " → " + alvo);
-    hd.appendChild(el("small", "", d + (d === 1 ? " casa" : " casas") + (me.master ? "" : C.turn === a.p.id ? " · seu turno" : " · fora do seu turno: só ações livres")));
+    hd.appendChild(el("small", "", casasTxt(d) + (me.master ? "" : C.turn === a.p.id ? " · seu turno" : " · fora do seu turno: só ações livres")));
     menuEl.appendChild(hd);
     var body = el("div"); body.appendChild(el("p", "empty", "Carregando ataques…")); menuEl.appendChild(body);
     document.body.appendChild(menuEl); placeMenu(x, y);
@@ -1275,12 +1282,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       say("🎯 " + nome + " → " + a.alvo + ": " + (g.cur.n || "Ataque") + " = " + tot + (cr ? " (crítico!)" : r === 1 ? " (falha crítica)" : ""), r === 1 ? "err" : "ok");
       if(mira){ mira = false; $("mira").setAttribute("aria-pressed", "false"); }
       if(me.master && F[pid]){ F[pid].est = num(g.d.est); syncInfo(pid); persist(); render(); }
-      log("ataque", "🎯 " + nome + " → " + a.alvo + " (" + a.dist + (a.dist === 1 ? " casa" : " casas") + "): " + titulo + " · d20 [" + r + "] " + fmtMod(m) + " = " + tot +
+      log("ataque", "🎯 " + nome + " → " + a.alvo + " (" + fmtM(a.dist * M_CASA) + "): " + titulo + " · d20 [" + r + "] " + fmtMod(m) + " = " + tot +
         (cr ? " · crítico!" : r === 1 ? " · falha crítica" : "") + " · gastou " + g.gasto.join(", "),
         {de: pid, alvo: a.tid, d20: r, total: tot, item: g.cur.n || "", anim: animKind(t)});
       if(a.tid){ animar(animKind(t), pid, a.tid); }
       // Discord: mesmo canal das rolagens da ficha (respeita a opção "Enviar rolagens" deste navegador)
-      dcRoll(pid, "🎯 **" + nome + "** → **" + a.alvo + "** (" + a.dist + (a.dist === 1 ? " casa" : " casas") + ") — " + titulo + ": d20 [" + r + "] " + fmtMod(m) + " = **" + tot + "**" +
+      dcRoll(pid, "🎯 **" + nome + "** → **" + a.alvo + "** (" + fmtM(a.dist * M_CASA) + ") — " + titulo + ": d20 [" + r + "] " + fmtMod(m) + " = **" + tot + "**" +
         (cr ? "\n✨ Crítico! Acerto garantido e +2 dados de dano" : r === 1 ? "\n💀 Falha crítica..." : "") + "\n-# Gastou: " + g.gasto.join(" · "), dc);
     }).catch(function(e){
       body.textContent = "";
@@ -1642,8 +1649,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var an = andou(p), rest = an ? deslRest(p) : null;
     if(rest !== null){   // andou neste turno: mostra o deslocamento que sobra
       var db = el("span", "dl" + (rest === 0 ? " zero" : ""), String(rest));
-      db.title = "Deslocamento restante: " + rest + " (andou " + an + ")"; t.appendChild(db);
-      ctx += " — deslocamento restante " + rest;
+      db.title = "Deslocamento restante: " + casasTxt(rest) + " (andou " + fmtM(an * M_CASA) + ")"; t.appendChild(db);
+      ctx += " — deslocamento restante " + casasTxt(rest);
     }
     if(i.aw){ t.classList.add("aw"); ctx += " — despertado"; }
     tokAnim(t, p.id);
@@ -1728,8 +1735,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     if(i.desl){
       var dv = el("span"), an = andou(p);
       dv.appendChild(document.createTextNode("Desl "));
-      dv.appendChild(el("b", "", an ? deslRest(p) + "/" + i.desl : String(i.desl)));
-      if(an){ dv.title = "Andou " + an + (an === 1 ? " casa" : " casas") + " neste turno"; }
+      dv.appendChild(el("b", "", an ? fmtM(deslRest(p) * M_CASA).replace(" m", "") + "/" + fmtM(i.desl) : fmtM(i.desl)));
+      dv.title = (an ? "Andou " + casasTxt(an) + " neste turno · " : "") + fmtM(i.desl) + " = " + casasTxt(deslCasas(p)).replace(/ \(.*/, "") + " por turno";
       nums.appendChild(dv);
     }
     who.appendChild(nm); who.appendChild(nums);
@@ -1847,7 +1854,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       $("start").hidden = ROW.ativo; $("start").disabled = !C.parts.length;
       $("end").disabled = !ROW.ativo && !C.parts.length;
       $("hint").textContent = mira ? "Mirar: arraste de uma peça até o alvo e solte para escolher o ataque."
-        : "Tabuleiro 20 × 20 · clique numa peça para ver o alcance · arraste ou use as setas · botão direito (no celular: segure a peça) e arraste para atacar";
+        : "Tabuleiro 12 × 12 (1 casa = 1,5 m) · clique numa peça para ver o alcance · arraste ou use as setas · botão direito (no celular: segure a peça) e arraste para atacar";
     } else {
       var own = C.parts.some(function(p){ return info(p.id).owner === me.id; });
       myLinks();
@@ -2390,11 +2397,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       var out = x < 0 || y < 0 || x >= N || y >= N;
       td.textContent = out ? "fora" : (x + 1) + ", " + (y + 1);
       td.className = "cell" + (out ? " out" : "");
-      td.title = out ? "Fora do tabuleiro de 20 × 20: vai para a casa livre mais próxima" : "Coluna " + (x + 1) + ", linha " + (y + 1);
+      td.title = out ? "Fora do tabuleiro de 12 × 12: vai para a casa livre mais próxima" : "Coluna " + (x + 1) + ", linha " + (y + 1);
       if(out && tr.querySelector("select").value !== "ignorar"){ fora++; }
     });
     var mi = num($("ob-map").value), m = mi !== null && mi >= 0 ? OB.mapas[mi] : null;
-    $("ob-info").textContent = (m ? "Mapa de " + Math.round(m.w * 10) / 10 + " × " + Math.round(m.h * 10) / 10 + " casas; o tabuleiro tem 20 × 20 (o que passar fica de fora). " : "") +
+    $("ob-info").textContent = (m ? "Mapa de " + Math.round(m.w * 10) / 10 + " × " + Math.round(m.h * 10) / 10 + " casas; o tabuleiro tem 12 × 12 (o que passar fica de fora). " : "") +
       (fora ? fora + (fora === 1 ? " token está fora" : " tokens estão fora") + " do tabuleiro e vão para a casa livre mais próxima. Mude a coluna/linha inicial para enquadrar." : "");
   }
   $("ob-map").addEventListener("change", function(){ obOrigin(); obCells(); });

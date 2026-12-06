@@ -16,6 +16,8 @@ var ABBR = {FOR:"fo",DEX:"des",AGI:"agi",ENG:"eng",VIG:"vig",INT:"int"};
 
 /* ---- Sistema de pontos ---- */
 var POINTS = 120, CLASS_COST = 20, MAX_CLASSES = 2, FUNC_COST = 5;
+/* Deslocamento em metros; no tabuleiro cada casa vale 1,5 m (9 m = 6 casas) */
+function deslTxt(m){ m = Math.max(0, m); var c = Math.floor(m / 1.5 + 1e-9); return m + " m (" + c + (c === 1 ? " casa" : " casas") + ")"; }
 /* Cada função de bordo custa FUNC_COST pts. Várias funções são separadas por vírgula, / ou ; */
 function funcCount(){
   var t = (S.ident && S.ident.funcao) || "";
@@ -345,7 +347,7 @@ function updSession(){
     $id("ses-" + g[1] + "b").style.width = (m > 0 ? 100 * s.value / m : 0) + "%";
   });
   var kv = $id("ses-kv"); kv.textContent = "";
-  [["Deslocamento", 5 + A.agi], ["Esquiva", 5 + A.agi + BONUS.esqv], ["CC", fmtMod(atkMod("CC"))],
+  [["Deslocamento", deslTxt(5 + A.agi)],["Esquiva", 5 + A.agi + BONUS.esqv], ["CC", fmtMod(atkMod("CC"))],
    ["CD", fmtMod(atkMod("CD"))], ["Freestyle", fmtMod(atkMod("FS"))], ["Técnica", fmtMod(atkMod("TC"))]].forEach(function(x){
     var d = el("div"), s = el("span"), b = el("b");
     s.textContent = x[0]; b.textContent = x[1];
@@ -522,7 +524,7 @@ function renderStats(){
     if(val !== null){ v.textContent = val; v.classList.toggle("up", val > base); }
   });
   document.querySelectorAll(".sw input").forEach(function(i){ i.checked = !!SW[i.getAttribute("data-k")]; });
-  document.getElementById("desl").textContent = 5 + A.agi;
+  document.getElementById("desl").textContent = deslTxt(5 + A.agi);
   syncGauges();
 }
 
