@@ -15,7 +15,8 @@ var KEYS = {"Força":"fo","Destreza":"des","Agilidade":"agi","Energia":"eng","Vi
 var ABBR = {FOR:"fo",DEX:"des",AGI:"agi",ENG:"eng",VIG:"vig",INT:"int"};
 
 /* ---- Sistema de pontos ---- */
-var POINTS = 120, CLASS_COST = 20, MAX_CLASSES = 2, FUNC_COST = 5;
+/* POINTS: limite de pontos da ficha. Padrão 120; uma ficha pode ter outro limite salvo em data.ptsMax */
+var POINTS_PADRAO = 120, POINTS = POINTS_PADRAO, CLASS_COST = 20, MAX_CLASSES = 2, FUNC_COST = 5;
 /* Deslocamento em metros; no tabuleiro cada casa vale 1,5 m (9 m = 6 casas) */
 function deslTxt(m){ m = Math.max(0, m); var c = Math.floor(m / 1.5 + 1e-9); return m + " m (" + c + (c === 1 ? " casa" : " casas") + ")"; }
 /* Cada função de bordo custa FUNC_COST pts. Várias funções são separadas por vírgula, / ou ; */
@@ -627,8 +628,10 @@ function rollAtkLabels(){
 }
 
 function snap(){
-  return {S:S, BASE:BASE, BONUS:BONUS, SW:SW, seed2:true, uses:uses, nid:nid, aw:awakened,
+  var o = {S:S, BASE:BASE, BONUS:BONUS, SW:SW, seed2:true, uses:uses, nid:nid, aw:awakened,
     hp:hp.value, est:est.value, hpm:hp.max, estm:est.max};
+  if(POINTS !== POINTS_PADRAO){ o.ptsMax = POINTS; }
+  return o;
 }
 function save(){ CLOUD.save(snap()); }
 function show(){ refreshUI(); rollAtkLabels(); save(); stSchedule(); }
@@ -1120,6 +1123,7 @@ function loadSaved(sv){
   if(sv.SW){ Object.keys(SW).forEach(function(k){ if(typeof sv.SW[k] === "boolean"){ SW[k] = sv.SW[k]; } }); }
   else if(BONUS.cc === 15){ BONUS.cc = 0; }
   uses = sv.uses || {}; nid = sv.nid || 1000;
+  var pm = parseInt(sv.ptsMax, 10); POINTS = pm > 0 ? pm : POINTS_PADRAO;
   if(!sv.seed2){
     ["despertar", "ativas", "passivas"].forEach(function(k){
       if(!S[k].length){ S[k] = DEF[k].map(function(a){ return {id:nid++, n:a[0], c:a[1], d:a[2]}; }); }
