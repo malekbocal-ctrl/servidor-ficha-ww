@@ -151,6 +151,8 @@ input[type=range]::-moz-range-thumb{width:6px;height:26px;border-radius:2px;bord
 .dcp{display:flex;flex-direction:column;gap:16px;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);background:var(--panel)}
 .dcg{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .dcg .tt{flex:1 0 100%;font-weight:700;font-size:.95rem}
+.dcp textarea{flex:1 0 100%;min-height:220px;font:inherit;font-size:.95rem;padding:6px 8px;color:var(--ink);background:var(--bg);border:1px solid var(--line);resize:vertical}
+.dcp textarea:focus-visible{outline:2px solid var(--sea);outline-offset:-1px}
 .dcp input{flex:1 1 280px;min-width:0;font:inherit;font-size:.95rem;padding:5px 8px;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
 .dcp input:focus-visible{outline:2px solid var(--sea);outline-offset:-1px}
 .dcp .st{flex:1 0 100%;font-size:.9rem;color:var(--muted)}
@@ -370,6 +372,7 @@ body:not(.play) .item.awake .use{display:none}
     <div class="tools tr">
       <button id="play-btn" type="button" aria-pressed="false">Modo sessão</button>
       <button id="dc-btn" type="button" aria-expanded="false" aria-controls="dc-panel">Discord</button>
+      <button id="imp-btn" class="edit-only" type="button" aria-expanded="false" aria-controls="imp-panel" title="Preencher a ficha colando o texto do modelo">Importar</button>
       <a class="ww-go" href="combate.html" data-ww-combate hidden>⚔ Ir para o combate</a>
     </div>
   </div>
@@ -386,6 +389,17 @@ body:not(.play) .item.awake .use{display:none}
       <input id="st-canal" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Link do canal (no Discord: botão direito no canal → Copiar link)" aria-label="Link do canal do Discord desta ficha">
       <button id="st-canal-save" class="mini" type="button">Salvar canal</button>
       <div id="st-st" class="st" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div id="imp-panel" class="dcp edit-only" hidden>
+    <div class="dcg">
+      <div class="tt">Importar ficha</div>
+      <div class="st">Cole a ficha no formato do modelo, uma informação por linha (por exemplo “Força: 3” ou “Combate Corporal CC: 5 + 3 = 8”). Em “Aptidões”, uma por linha; para comprar mais de uma vez, escreva “Espadachim x2”. Campos em branco não mudam nada.</div>
+      <textarea id="imp-txt" spellcheck="false" aria-label="Texto da ficha para importar" placeholder="Nome: &#10;Função de bordo: &#10;Doutrina: &#10;Akuma: &#10;Classe: &#10;Força: &#10;Destreza: &#10;...&#10;Aptidões&#10;Espadachim x2"></textarea>
+      <button id="imp-go" class="mini" type="button">Importar para esta ficha</button>
+      <button id="imp-undo" class="mini" type="button" hidden>Desfazer importação</button>
+      <div id="imp-st" class="st" role="status" aria-live="polite"></div>
     </div>
   </div>
 
@@ -699,7 +713,7 @@ body:not(.play) .item.awake .use{display:none}
       });
     }, 5000);
     var s = document.createElement("script");
-    s.src = "sheet.js?v=16";
+    s.src = "sheet.js?v=17";
     s.onload = function(){ window.CLOUD.armed = true; msg.hidden = true; main.classList.remove("loading"); say("Salvo na nuvem ✓", "ok"); };
     s.onerror = function(){ fail("Não foi possível carregar o arquivo sheet.js."); };
     document.body.appendChild(s);

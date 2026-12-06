@@ -1246,3 +1246,164 @@ renderAll();
 addArrows();
 addSwitches();
 show();
+
+/* ---- Importar ficha de texto ----
+   O jogador cola a ficha no formato do modelo ("Nome: ...", "Força: 3", "Combate Corporal CC: 5 + 3 = 8",
+   "Aptidões" seguido de uma por linha) e os campos reconhecidos são preenchidos.
+   O que não vier no texto (ou vier em branco) continua como estava. Dá para desfazer. */
+function impNorm(s){
+  return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+var IMP_KEYS = {
+  "nome":"i:nome", "idade":"i:idade", "funcao de bordo":"i:funcao", "funcao":"i:funcao", "funcoes de bordo":"i:funcao",
+  "doutrina":"i:doutrina", "doutrinas":"i:doutrina", "akuma":"i:akuma", "akuma no mi":"i:akuma", "fruta":"i:akuma",
+  "tripulacao":"i:tripulacao", "bando":"i:tripulacao", "local de nascimento":"i:natal", "nascimento":"i:natal",
+  "naturalidade":"i:natal", "nivel":"i:nivel", "level":"i:nivel",
+  "classe":"classe", "classes":"classe", "deslocamento":"skip", "desl":"skip",
+  "h p":"hp", "hp":"hp", "vida":"hp", "estamina":"est", "est":"est",
+  "forca":"a:fo", "for":"a:fo", "destreza":"a:des", "des":"a:des", "dex":"a:des", "agilidade":"a:agi", "agi":"a:agi",
+  "energia":"a:eng", "eng":"a:eng", "vigor":"a:vig", "vig":"a:vig", "inteligencia":"a:int", "int":"a:int",
+  "combate corporal cc":"d:cc", "combate corporal":"d:cc", "cc":"d:cc",
+  "combate a distancia cd":"d:cd", "combate a distancia":"d:cd", "cd":"d:cd",
+  "esquiva esqv":"d:esqv", "esquiva":"d:esqv", "esqv":"d:esqv",
+  "freestyle":"d:fs", "tecnica":"d:tc",
+  "aptidoes":"apt", "aptidao":"apt"
+};
+function impNum(v){ var m = /-?\d+/.exec(String(v).replace(/\([^)]*\)/g, "").replace("−", "-")); return m ? parseInt(m[0], 10) : null; }
+/* "5 + 3 = 8" → 8; "5 + 3" → 8; "8" → 8 */
+function impTotal(v){
+  v = String(v).replace(/\([^)]*\)/g, "").replace(/−/g, "-");
+  var eq = /=\s*(-?\d+)/.exec(v); if(eq){ return parseInt(eq[1], 10); }
+  var ns = v.split("=")[0].match(/[+-]?\s*\d+/g); if(!ns){ return null; }
+  if(ns.length === 1 && /[+=]/.test(v)){ return null; }   // modelo não preenchido: "4 +  ="
+  return ns.reduce(function(t, x){ return t + parseInt(x.replace(/\s/g, ""), 10); }, 0);
+}
+function impParse(txt){
+  var p = {ident:{}, attr:{}, dado:{}, apt:null, classe:null, hp:null, est:null, n:0}, inApt = false;
+  String(txt || "").split(/\r?\n/).forEach(function(raw){
+    var line = raw.replace(/[*_`#>]+/g, "").replace(/^\s*[-•·]\s*/, "").trim();
+    if(!line){ return; }
+    var m = /^([^:]+?)\s*:\s*(.*)$/.exec(line), key = impNorm(m ? m[1] : line), val = m ? m[2].trim() : "";
+    var f = IMP_KEYS[key];
+    if(!f){
+      if(inApt){ p.apt.push(line); }
+      return;
+    }
+    inApt = false;
+    if(f === "apt"){ inApt = true; p.apt = p.apt || []; if(val){ val.split(/[,;]/).forEach(function(x){ if(x.trim()){ p.apt.push(x.trim()); } }); } return; }
+    if(f === "skip" || !val){ return; }
+    var t = f.split(":");
+    if(t[0] === "i"){
+      if(t[1] === "akuma" && /^(nao|nenhuma?|sem|n a|x|0)$/.test(impNorm(val) || "x")){ val = ""; }
+      p.ident[t[1]] = val; p.n++;
+    } else if(t[0] === "a"){ var a = impNum(val); if(a !== null){ p.attr[t[1]] = Math.max(0, a); p.n++; } }
+    else if(t[0] === "d"){ var d = impTotal(val); if(d !== null){ p.dado[t[1]] = d; p.n++; } }
+    else if(f === "classe"){ p.classe = val; p.n++; }
+    else if(f === "hp" || f === "est"){ var h = impNum(val); if(h !== null && h > 0){ p[f] = h; p.n++; } }
+  });
+  if(p.apt){ p.n++; }
+  return p;
+}
+/* Aptidão de uma linha: "Espadachim x2", "2x Espadachim", "Espadachim (2)", "Duro de Matar: descrição" */
+function impApt(line){
+  var head = line.split(":")[0], hn = " " + impNorm(head) + " ";
+  var a = APTS.filter(function(x){ return hn.indexOf(" " + impNorm(x.n) + " ") > -1; })[0];
+  if(!a){ return null; }
+  var c = /(\d+)/.exec(head.replace(a.n, "")), n = c ? parseInt(c[1], 10) : 1;
+  return {a:a, n:Math.max(1, Math.min(20, n))};
+}
+function impApply(p){
+  var prev = JSON.parse(JSON.stringify(snap())), sv = JSON.parse(JSON.stringify(prev)), s = sv.S;
+  var feito = [], avisos = [];
+  Object.keys(p.ident).forEach(function(k){ s.ident[k] = p.ident[k]; });
+  if(Object.keys(p.ident).length){ feito.push("identificação"); }
+  /* Classes: só as do sistema (até 2); traz as habilidades de cada uma */
+  if(p.classe !== null){
+    var ach = [], nao = [];
+    p.classe.split(/\s*(?:[\/,;+&]|\be\b)\s*/i).forEach(function(x){
+      if(!x.trim()){ return; }
+      var c = CLASSES.filter(function(o){ return impNorm(o.n) === impNorm(x); })[0];
+      if(c){ if(ach.indexOf(c.n) < 0){ ach.push(c.n); } } else { nao.push(x.trim()); }
+    });
+    if(ach.length > MAX_CLASSES){ avisos.push("Só cabem " + MAX_CLASSES + " classes: ficaram " + ach.slice(0, MAX_CLASSES).join(" e ") + "."); ach = ach.slice(0, MAX_CLASSES); }
+    if(nao.length){ avisos.push("Classe não reconhecida: " + nao.join(", ") + " (as classes são " + CLASSES.map(function(c){ return c.n; }).join(", ") + ")."); }
+    if(ach.length){
+      SECS.forEach(function(k){
+        s[k] = s[k].filter(function(x){ if(x.cls && ach.indexOf(x.cls) < 0){ delete sv.uses[x.id]; return false; } return true; });
+      });
+      ach.forEach(function(n){
+        if((s.classes || []).indexOf(n) > -1){ return; }
+        classObj(n).items.forEach(function(a){ s[a[0]].push({id:sv.nid++, n:a[1], c:a[2], d:a[3], cls:n}); });
+      });
+      s.classes = ach; s.ident.classe = ach.join(" / ");
+      if(ach.indexOf("Infantaria") < 0){ s.poly = ""; }
+      feito.push("classe");
+    }
+  }
+  var nAt = Object.keys(p.attr).length;
+  Object.keys(p.attr).forEach(function(k){ sv.BASE[k] = p.attr[k]; });
+  if(nAt){ feito.push(nAt + (nAt === 1 ? " atributo" : " atributos")); }
+  /* Dados de combate: o total do texto vira o bônus que falta (total − base − atributo) */
+  var B = sv.BASE, W = sv.SW || {}, base = {
+    cc: 5 + (W.cc ? B.des : B.fo), cd: 5 + (W.cd ? B.fo : B.des), esqv: 5 + B.agi,
+    fs: 4 + (W.fs ? B.des : B.fo), tc: 2 + (W.tc ? B.fo : B.des)
+  };
+  var nDa = 0;
+  Object.keys(p.dado).forEach(function(k){ sv.BONUS[k] = p.dado[k] - base[k]; nDa++; });
+  if(nDa){ feito.push("dados de combate"); }
+  /* Aptidões: a lista do texto substitui as compradas (as grátis da classe não contam como compra) */
+  if(p.apt){
+    var paid = {}, desc = [];
+    p.apt.forEach(function(l){
+      var r = impApt(l);
+      if(r){ paid[r.a.n] = (paid[r.a.n] || 0) + r.n; } else { desc.push(l); }
+    });
+    s.apt = {};
+    APTS.forEach(function(a){
+      var free = 0;
+      (s.classes || []).forEach(function(c){ var o = classObj(c); if(o && o.free[a.n]){ free += o.free[a.n]; } });
+      if(s.poly === a.n){ free++; }
+      var v = Math.max(0, (paid[a.n] || 0) - free);
+      if(a.max){ v = Math.min(v, a.max); }
+      s.apt[a.n] = v;
+    });
+    var nAp = Object.keys(paid).length;
+    feito.push(nAp + (nAp === 1 ? " aptidão" : " aptidões"));
+    if(desc.length){ avisos.push("Aptidões não reconhecidas (ficaram de fora): " + desc.join("; ") + "."); }
+  }
+  /* Vida e Estamina: o número do texto, ou Vigor × 20 e Energia × 5; começam cheias */
+  if(p.hp !== null || p.attr.vig !== undefined){ sv.hpm = p.hp !== null ? p.hp : B.vig * 20; sv.hp = sv.hpm; feito.push("Vida"); }
+  if(p.est !== null || p.attr.eng !== undefined){ sv.estm = p.est !== null ? p.est : B.eng * 5; sv.est = sv.estm; feito.push("Estamina"); }
+  CLOUD.apply(sv);
+  /* o H.P/Estamina do texto (ex.: Parrudo) vale mesmo se for diferente de Vigor × 20 */
+  if(p.hp !== null){ hp.max = p.hp; hp.value = p.hp; }
+  if(p.est !== null){ est.max = p.est; est.value = p.est; }
+  show();
+  return {prev:prev, feito:feito, avisos:avisos};
+}
+(function(){
+  var btn = $id("imp-btn"), pn = $id("imp-panel"), tx = $id("imp-txt"), go = $id("imp-go"), un = $id("imp-undo"), st = $id("imp-st");
+  if(!btn || !pn){ return; }
+  var prev = null;
+  function say(t, c){ st.textContent = t; st.className = "st" + (c ? " " + c : ""); }
+  btn.addEventListener("click", function(){
+    pn.hidden = !pn.hidden; btn.setAttribute("aria-expanded", String(!pn.hidden));
+    if(!pn.hidden){ tx.focus(); }
+  });
+  go.addEventListener("click", function(){
+    var p = impParse(tx.value);
+    if(!p.n){ say("Não encontrei nenhum campo da ficha no texto. Use o modelo: uma informação por linha, como “Força: 3”.", "err"); return; }
+    var r;
+    try { r = impApply(p); } catch(e){ say("Não foi possível importar: " + e.message, "err"); return; }
+    prev = r.prev; un.hidden = false;
+    var left = CLOUD.npc ? null : POINTS - spentParts(S.classes).total;
+    say("Importado ✓ " + r.feito.join(", ") + "." + (r.avisos.length ? " " + r.avisos.join(" ") : "") +
+        (left !== null && left < 0 ? " Atenção: a ficha passou " + (-left) + " pontos do limite de " + POINTS + "." : ""),
+        r.avisos.length ? "" : "ok");
+  });
+  un.addEventListener("click", function(){
+    if(!prev){ return; }
+    CLOUD.apply(prev); show(); prev = null; un.hidden = true;
+    say("Importação desfeita: a ficha voltou a ser como era antes.", "ok");
+  });
+})();
