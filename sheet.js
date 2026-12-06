@@ -35,9 +35,9 @@ var CLASSES = [
     ["passivas","Profissão vantajosa","","Vantagem em testes de Profissão."],
     ["passivas","Mestre de técnicas","","Despertar custa metade do preço (4 pts) e Criação também (3 pts). O contador de pontos aplica o desconto."]
   ]},
-  {n:"Combatente", tag:"Artes marciais e giro de dano", free:{"Bloqueio Agressivo":1}, items:[
+  {n:"Combatente", tag:"Artes marciais e giro de dano", free:{"Bloqueio Agressivo":1, "Duro de Matar":1}, items:[
     ["passivas","Artes marciais vantajosas","","Vantagem em testes que utilizam arte marcial."],
-    ["passivas","Determinação +1","","+1 ponto de determinação."],
+    ["passivas","Determinação +1","","+1 ponto de determinação: ganha mais uma aptidão Duro de Matar grátis."],
     ["passivas","Bloquear agressivo","","Ganha a aptidão Bloqueio Agressivo grátis. O contador de pontos já aplica."],
     ["ativas","Giro de dano","1x por combate","Gira o dano duas vezes em um inimigo específico."]
   ]},
@@ -1147,8 +1147,9 @@ function normalizeS(){
     S.act[k + "Used"] = isNaN(u) ? 0 : Math.max(-9, Math.min(u, S.act[k + "Max"]));   // negativo = ações extras ganhas (ex.: Blitzkrieg)
   });
   APTS.forEach(function(a){ var v = parseInt(S.apt[a.n], 10); S.apt[a.n] = isNaN(v) || v < 0 ? 0 : v; });
-  /* Texto antigo do Combatente: o Bloquear agressivo agora é a aptidão grátis */
+  /* Textos antigos do Combatente: Bloquear agressivo e Determinação +1 agora são aptidões grátis */
   S.passivas.forEach(function(x){
+    if(x.cls === "Combatente" && x.d === "+1 ponto de determinação."){ x.d = "+1 ponto de determinação: ganha mais uma aptidão Duro de Matar grátis."; }
     if(x.cls === "Combatente" && x.d === "Pode usar Bloquear Agressivo em batalhas 1 contra 1."){ x.d = "Ganha a aptidão Bloqueio Agressivo grátis. O contador de pontos já aplica."; }
   });
 }
