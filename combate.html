@@ -247,6 +247,8 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
 .amenu .dmg .note{flex:1 0 100%;font-size:.82rem;color:var(--muted)}
 .amenu .dmg .note.ok{color:var(--fillb)} .amenu .dmg .note.err{color:var(--red)}
 .amenu .gdx input[type=text]{width:15ch}
+.amenu .dmg .giro{flex:1 0 100%;display:flex;align-items:center;gap:6px;font-size:.88rem;font-weight:700;cursor:pointer}
+.amenu .dmg .giro input{width:auto;accent-color:var(--gold)}
 button.gd{border-color:var(--gold);color:var(--gold)}
 button.gd:hover:not(:disabled){background:var(--gold);color:#14283b}
 
@@ -959,7 +961,18 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   function temFruta(d){ var I = d && d.S && d.S.ident; return !!(I && String(I.akuma || "").trim()); }
   function fsEst(d){ if(!temFruta(d)){ return null; } var n = parseInt(d.S.ident.fsEst, 10); return isNaN(n) || n <= 0 ? null : n; }
   /* Estamina que o item gasta: técnica pelo custo "N EST"; Freestyle pelo campo da ficha */
-  function estOf(d, it, kind){ return it === FREE ? fsEst(d) : kind === "tec" ? costEst(it.c) : null; }
+  function estOf(d, it, kind){ return it === FREE ? fsEst(d) : kind === "tec" || kind === "hab" ? costEst(it.c) : null; }
+  /* Usos que restam de um item "Nx por …" (técnica ou habilidade). Sem registro ainda = todos os usos (igual à ficha). */
+  function usesLeft(d, it){
+    var x = costUses(it && it.c); if(x === null){ return null; }
+    var u = d && d.uses ? num(d.uses[it.id]) : null;
+    return u === null ? x : Math.max(0, Math.min(u, x));
+  }
+  /* Habilidades ativas da ficha que gastam ação padrão ou de movimento: entram no menu de mira */
+  function habsOf(d){
+    var S = (d && d.S) || {};
+    return (Array.isArray(S.ativas) ? S.ativas : []).filter(function(x){ return x && actOf(x) !== "livre"; });
+  }
   function actOf(it){ return ["padrao", "mov", "livre"].indexOf(it.act) > -1 ? it.act : "padrao"; }
   function actState(d){
     var a = (d.S && d.S.act) || {};
@@ -976,8 +989,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     if(!cob && ac !== "livre" && st[ac] <= 0){ return "sem " + ACTN[ac] + " neste turno"; }
     var e = estOf(d, it, kind);
     if(e && e > (num(d.est) || 0)){ return "EST insuficiente (" + (num(d.est) || 0) + "/" + e + ")"; }
-    var x = kind === "tec" ? costUses(it.c) : null;
-    if(x !== null && !((d.uses || {})[it.id] > 0)){ return "sem usos restantes"; }
+    var x = kind === "tec" || kind === "hab" ? usesLeft(d, it) : null;
+    if(x !== null && x <= 0){ return "sem usos restantes"; }
     return "";
   }
 
@@ -1135,6 +1148,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var dt = a.d, S = dt.S || {}, st = actState(dt), first = null;
     body.textContent = "";
     var lists = [["atk", "Ataques", [FREE].concat(Array.isArray(S.ataques) ? S.ataques : [])], ["tec", "Técnicas", Array.isArray(S.tecnicas) ? S.tecnicas : []]];
+    var habs = habsOf(dt); if(habs.length){ lists.push(["hab", "Habilidades", habs]); }
     lists.forEach(function(L){
       body.appendChild(el("div", "grp", L[1]));
       if(!L[2].length){ body.appendChild(el("p", "empty", L[0] === "atk" ? "Nenhum ataque na ficha." : "Nenhuma técnica na ficha.")); return; }
@@ -1143,6 +1157,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         if(!why && fx && fx.t !== "cobertura" && !a.tid){ why = "mire numa peça (o aliado que recebe o efeito)"; }
         var b = el("button", "opt", it.n || "Sem nome"); b.type = "button";
         var info2 = [L[0] === "tec" ? "Técnica" : it === FREE ? "Freestyle" : t, "d20 " + fmtMod(m), ACTN[actOf(it)]];
+        if(L[0] === "hab"){ var ul = usesLeft(dt, it); info2 = ["Habilidade", ACTN[actOf(it)]]; if(ul !== null){ info2.push("usos " + ul + "/" + costUses(it.c)); } else if((it.c || "").trim()){ info2.push(it.c.trim()); } }
         if(L[0] === "tec" && (it.c || "").trim()){ info2.push(it.c.trim()); }
         if(fx){ info2[1] = fxTxt(fx); }   // técnica de efeito: não rola d20
         if(it === FREE){ var fe = fsEst(dt), fd = dmgOf(FREE, "atk", dt); if(fd){ info2.push(fd.n + "d" + fd.sides + (fd.flat ? fmtMod(fd.flat) : "")); } if(fe){ info2.push(fe + " EST"); } if(!temFruta(dt)){ info2.push("sem fruta"); } }
@@ -1231,7 +1246,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     // grava com WW_FICHA.patch: lê na hora de gastar e só grava se ninguém mudou a ficha no meio-tempo
     zerP.catch(function(){}).then(function(){   // espera o zerar do turno terminar
       return window.WW_FICHA.patch(pid, function(d){
-        var S = d.S || {}, list = kind === "tec" ? S.tecnicas : S.ataques;
+        var S = d.S || {}, list = kind === "tec" ? S.tecnicas : kind === "hab" ? S.ativas : S.ataques;
         var cur = it === FREE ? FREE : (Array.isArray(list) ? list : []).filter(function(x){ return x.id === it.id; })[0];
         if(!cur){ throw new Error("esse item não existe mais na ficha."); }
         S.act = (S.act && typeof S.act === "object" && !Array.isArray(S.act)) ? S.act : {};
@@ -1248,14 +1263,33 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         if(!cob){ gasto.push(ACTN[ac]); }
         var e = estOf(d, cur, kind);
         if(e){ d.est = String(Math.max(0, (num(d.est) || 0) - e)); gasto.push(e + " EST"); }
-        var x = kind === "tec" ? costUses(cur.c) : null;
-        if(x !== null){ d.uses = d.uses || {}; d.uses[cur.id] = Math.max(0, (d.uses[cur.id] || 0) - 1); gasto.push("1 uso"); }
+        var x = kind === "tec" || kind === "hab" ? usesLeft(d, cur) : null;
+        if(x !== null){ d.uses = d.uses || {}; d.uses[cur.id] = Math.max(0, x - 1); gasto.push("1 uso"); }
         g = {cur: cur, gasto: gasto};
       });
     }).then(function(res){
       g.d = res.data;
       return g;
     }).then(function(g){
+      if(kind === "hab"){   // habilidade: gasta a ação e o uso, registra e avisa; não rola d20
+        body.textContent = "";
+        var hr = el("div", "res"), hn = g.cur.n || "Habilidade";
+        hr.appendChild(el("b", "", hn)); hr.appendChild(document.createTextNode(" → " + a.alvo));
+        var ul2 = usesLeft(g.d, g.cur);
+        hr.appendChild(el("small", "", "Gastou: " + g.gasto.join(" · ") + (ul2 !== null ? " · restam " + ul2 + (ul2 === 1 ? " uso" : " usos") : "")));
+        hr.lastChild.style.cssText = "display:block;color:var(--muted);font-size:.82rem;margin-top:4px";
+        if((g.cur.d || "").trim()){ var hd2 = el("small", "", g.cur.d.trim()); hd2.style.cssText = "display:block;font-size:.85rem;margin-top:4px"; hr.appendChild(hd2); }
+        body.appendChild(hr);
+        var ft1 = el("footer"); ft1.appendChild(el("span", "sp"));
+        var ok1 = el("button", "mini", "Fechar"); ok1.type = "button"; ok1.addEventListener("click", closeMenu); ft1.appendChild(ok1);
+        body.appendChild(ft1); ok1.focus({preventScroll:true});
+        if(mira){ mira = false; $("mira").setAttribute("aria-pressed", "false"); }
+        if(me.master && F[pid]){ F[pid].est = num(g.d.est); syncInfo(pid); persist(); render(); }
+        say("✨ " + nome + " usou " + hn + " → " + a.alvo, "ok");
+        log("ataque", "✨ " + nome + " usou " + hn + " → " + a.alvo + " · gastou " + g.gasto.join(", "), {de: pid, alvo: a.tid, item: hn, hab: true});
+        dcRoll(pid, "✨ **" + nome + "** usou **" + hn + "** → **" + a.alvo + "**\n-# Gastou: " + g.gasto.join(" · "), null);
+        return;
+      }
       if(fxOf(g.cur, kind, pid)){   // técnica de efeito: não rola d20
         body.textContent = "";
         fxResult(a, g, body, nome);
@@ -1448,6 +1482,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     var box = el("div", "dmg"), p = dmgOf(g.cur, kind, g.d), pid = a.p.id, nome = info(pid).nome || "Personagem";
     var item = g.cur === FREE ? "Freestyle" : (g.cur.n || "Ataque");
     box.appendChild(el("div", "tt", a.tid ? "Dano em " + a.alvo : "Dano (casa vazia: nada será aplicado)"));
+    var gi = a.tid ? giroOf(g.d) : null, giroCk = null;
+    if(gi){
+      var gl = el("label", "giro"); giroCk = el("input"); giroCk.type = "checkbox";
+      gl.appendChild(giroCk);
+      gl.appendChild(document.createTextNode(gi.left > 0 ? " Giro de dano: dobrar este dano? (gasta 1 uso · " + gi.left + "/" + gi.max + ")" : " Giro de dano: sem usos neste combate"));
+      giroCk.disabled = gi.left <= 0;
+      box.appendChild(gl);
+    }
     var out = el("div", "out"), note = el("div", "note"); out.hidden = true; note.hidden = true;
     if(p){
       var fmt = p.n + "d" + p.sides + (p.flat ? fmtMod(p.flat) : "");
@@ -1455,18 +1497,32 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       bt.addEventListener("click", function(){
         var nd = crit ? p.n + 2 : p.n, rolls = [], sum = 0;
         for(var i = 0; i < nd; i++){ var x = die(p.sides); rolls.push(x); sum += x; }
-        done(Math.max(0, sum + p.flat), nd + "d" + p.sides + " [" + rolls.join(", ") + "]" + (p.flat ? " " + fmtMod(p.flat) : "") + (crit ? " (crítico)" : ""));
+        finish(Math.max(0, sum + p.flat), nd + "d" + p.sides + " [" + rolls.join(", ") + "]" + (p.flat ? " " + fmtMod(p.flat) : "") + (crit ? " (crítico)" : ""));
       });
       box.appendChild(bt);
     }
     var inp = el("input"); inp.type = "number"; inp.min = "0"; inp.inputMode = "numeric"; inp.placeholder = "valor";
     inp.setAttribute("aria-label", "Valor do dano");
     var bm = el("button", "mini", p ? "Outro valor" : "Usar valor"); bm.type = "button";
-    function manual(){ var v = num(inp.value); if(v === null || v < 0){ inp.focus(); return; } done(v, "valor informado"); }
+    function manual(){ var v = num(inp.value); if(v === null || v < 0){ inp.focus(); return; } finish(v, "valor informado"); }
     bm.addEventListener("click", manual);
     inp.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); manual(); } });
     box.appendChild(inp); box.appendChild(bm); box.appendChild(out); box.appendChild(note);
     function sayNote(t, c){ note.hidden = false; note.textContent = t; note.className = "note" + (c ? " " + c : ""); }
+    /* Giro de dano marcado: gasta o uso na ficha de quem atacou e dobra o dano; se não der, segue com o dano normal */
+    function finish(tot, det){
+      if(!(giroCk && giroCk.checked)){ done(tot, det); return; }
+      box.querySelectorAll("button,input").forEach(function(x){ x.disabled = true; });
+      sayNote("Gastando o uso do Giro de dano…");
+      window.WW_FICHA.patch(pid, function(d){
+        var g2 = giroOf(d);
+        if(!g2 || String(g2.it.id) !== String(gi.it.id)){ throw new Error("o Giro de dano não está mais na ficha"); }
+        if(g2.left <= 0){ throw new Error("sem usos do Giro de dano"); }
+        d.uses = (d.uses && typeof d.uses === "object") ? d.uses : {};
+        d.uses[g2.it.id] = g2.left - 1;
+      }).then(function(){ done(tot * 2, det + " × 2 (Giro de dano)"); },
+        function(e){ done(tot, det + " (Giro de dano não usado: " + (e && e.message || e) + ")"); });
+    }
     function done(tot, det){
       box.querySelectorAll("button,input").forEach(function(x){ x.disabled = true; });
       out.hidden = false; out.textContent = "";
@@ -1514,12 +1570,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
      O mestre aplica na hora; o jogador manda um pedido, e o uso só é gasto quando o mestre aplica.
      ===================================================================== */
   var GOLPE_SUG = ["Sangrando", "Queimando", "Atordoado"];
-  function golpeOf(d){
-    var S = (d && d.S) || {}, it = (Array.isArray(S.ativas) ? S.ativas : []).filter(function(x){ return normName(x && x.n) === "golpededoutrina"; })[0];
+  /* Habilidade ativa da ficha pelo nome (sem acento/maiúscula), com os usos que restam */
+  function habNome(d, chave, padrao){
+    var S = (d && d.S) || {}, it = (Array.isArray(S.ativas) ? S.ativas : []).filter(function(x){ return normName(x && x.n) === chave; })[0];
     if(!it){ return null; }
-    var x = costUses(it.c) || 3, u = d.uses ? num(d.uses[it.id]) : null;
+    var x = costUses(it.c) || padrao, u = d.uses ? num(d.uses[it.id]) : null;
     return {it: it, max: x, left: u === null ? x : Math.max(0, Math.min(u, x))};
   }
+  function golpeOf(d){ return habNome(d, "golpededoutrina", 3); }
+  /* Giro de dano (Combatente, "1x por combate"): ao acertar, pode dobrar o dano; gasta 1 uso */
+  function giroOf(d){ return habNome(d, "girodedano", 1); }
   /* Só o mestre: gasta 1 uso na ficha de quem atacou e põe a condição no alvo. Devolve uma frase do que mudou. */
   function aplicarGolpe(de, itId, alvo, n, t){
     var quem = info(alvo).nome || "Personagem", restam = 0;
