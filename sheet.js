@@ -487,8 +487,9 @@ function aptFontes(k){
   var R = window.WW_REGRAS, f = []; if(!R){ return f; }
   var bx = R.aptN(S, "Boxe");
   if((k === "cc" || k === "esqv") && bx){ f.push(bx > 1 ? "Boxe ×" + bx : "Boxe"); }
-  if(k === "cc" && R.blackLeg(S)){ f.push("Black Leg"); }
-  if(k === "cd" && R.aptN(S, "Atirador") > 0){ f.push("Atirador"); }
+  var bl = Math.min(3, R.aptN(S, "Black Leg")), at = Math.min(4, R.aptN(S, "Atirador"));
+  if(k === "cc" && bl){ f.push(bl > 1 ? "Black Leg ×" + bl : "Black Leg"); }
+  if(k === "cd" && at){ f.push(at > 1 ? "Atirador ×" + at : "Atirador"); }
   return f;
 }
 /* Acuidade (CC/CD) e Versátil (FS/TC): a chavinha só liga se a aptidão foi obtida */
@@ -903,11 +904,11 @@ function mkAttack(it){
   function dmgLabel(){ bd.innerHTML = ICON_SWORD + (critNext ? "Dano +2d" : "Dano"); bd.title = critNext ? "Crítico: o dano rola 2 dados a mais" : "Rolar dano"; }
   tp.addEventListener("change", function(){ it.t = tp.value; show(); });
   b.addEventListener("click", function(){
-    var vt = window.WW_REGRAS ? window.WW_REGRAS.vantagem(S, it.t, condsCombate()) : {dados: 1, fontes: []};
-    var rr = window.WW_REGRAS ? window.WW_REGRAS.d20(vt.dados, die) : {r: die(20), rolls: []};
+    var vt = window.WW_REGRAS ? window.WW_REGRAS.vantagem(S, it.t, condsCombate()) : {dados: 1, fontes: [], contra: []};
+    var rr = window.WW_REGRAS ? window.WW_REGRAS.d20(vt.dados, die, vt.menor) : {r: die(20), rolls: []};
     var r = rr.r, m = atkMod(it.t), tot = r + m, cr = isCrit(r);
     var dN = vt.dados > 1 ? vt.dados + "d20" : "d20", dL = vt.dados > 1 ? rr.rolls.join(", ") + " → " + r : String(r);
-    var vTxt = vt.dados > 1 ? window.WW_REGRAS.vantagemNome(vt.dados) + ": " + vt.fontes.join(", ") : "";
+    var vTxt = window.WW_REGRAS ? window.WW_REGRAS.vantagemTxt(vt) : "";
     critNext = cr; dmgLabel();
     var cls = cr ? "crit" : r === 1 ? "fail" : "";
     res.innerHTML = it.t + " · " + dN + " [<span class=\"" + cls + "\">" + dL + "</span>] " + fmtMod(m) + " = <b>" + tot + "</b>";

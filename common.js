@@ -76,39 +76,52 @@ window.WW_REGRAS = {
     var cls = Array.isArray(S.classes) ? S.classes : [];
     return Math.max(0, parseInt((S.apt || {})[n], 10) || 0) + (S.poly === n && cls.indexOf("Infantaria") > -1 ? 1 : 0);
   },
-  /* Bônus automáticos das aptidões nos dados de combate:
-     Boxe: +3 CC e +1 ESQV por compra · Atirador: +2 CD · Black Leg: +2 CC */
+  /* Bônus automáticos das aptidões nos dados de combate, por compra:
+     Boxe: +3 CC e +1 ESQV · Atirador: +2 CD (até 4 compras) · Black Leg: +2 CC (até 3 compras) */
   aptBonus: function(S){
-    var bx = this.aptN(S, "Boxe");
-    return {cc: bx * 3 + (this.blackLeg(S) ? 2 : 0), cd: this.aptN(S, "Atirador") > 0 ? 2 : 0, esqv: bx, fs: 0, tc: 0};
+    var bx = this.aptN(S, "Boxe"), at = Math.min(4, this.aptN(S, "Atirador")), bl = Math.min(3, this.aptN(S, "Black Leg"));
+    return {cc: bx * 3 + bl * 2, cd: at * 2, esqv: bx, fs: 0, tc: 0};
   },
   /* Vida máxima: Vigor × 20, +50 com Parrudo */
   hpMax: function(vig, S){ return Math.max(0, (vig || 0) * 20 + (this.parrudo(S) ? 50 : 0)); },
   /* Vantagem no teste de ataque: quantos d20 rolar (fica o maior). Sem teto: cada vantagem soma mais um d20.
      Classe: Combatente (Artes marciais vantajosas) e Infantaria (Doutrina armada vantajosa) em todo ataque;
      Imprudente (Freestyle vantajoso) no Freestyle. Cada classe conta como uma vantagem (Combatente + Infantaria = vantagem tripla).
-     Cada condição "Vantagem…" na peça (ex.: Incentivar) soma mais uma. t: "CC", "CD", "FS" ou "TC". */
+     Cada condição "Vantagem…" na peça (ex.: Incentivar) soma mais uma. t: "CC", "CD", "FS" ou "TC".
+     Cada condição "Desvantagem…" anula uma vantagem; se sobrar desvantagem, rola um d20 a mais
+     por desvantagem que sobrou e fica o MENOR. dados = quantos d20; menor = true quando fica o menor. */
   vantagem: function(S, t, conds){
     S = S || {};
     var cls = Array.isArray(S.classes) ? S.classes : [], fontes = [];
     if(cls.indexOf("Combatente") > -1){ fontes.push("Artes marciais vantajosas"); }
     if(cls.indexOf("Infantaria") > -1){ fontes.push("Doutrina armada vantajosa"); }
     if(t === "FS" && cls.indexOf("Imprudente") > -1){ fontes.push("Freestyle vantajoso"); }
+    var contra = [];
     (Array.isArray(conds) ? conds : []).forEach(function(c){
       var n = String((c && c.n) || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
       if(n.indexOf("vantagem") === 0){ fontes.push(c.n); }
+      else if(n.indexOf("desvantagem") === 0){ contra.push(c.n); }
     });
-    return {dados: 1 + fontes.length, fontes: fontes};
+    var liq = fontes.length - contra.length;
+    return {dados: 1 + Math.abs(liq), menor: liq < 0, fontes: fontes, contra: contra};
   },
-  /* Nome da vantagem pelo número de d20: 2 = Vantagem, 3 = tripla, 4 = quádrupla… */
-  vantagemNome: function(dados){
-    return dados === 2 ? "Vantagem" : dados === 3 ? "Vantagem tripla" : dados === 4 ? "Vantagem quádrupla" : dados === 5 ? "Vantagem quíntupla" : "Vantagem (" + dados + "d20)";
+  /* Nome pelo número de d20: 2 = Vantagem, 3 = tripla, 4 = quádrupla… (menor: Desvantagem…) */
+  vantagemNome: function(dados, menor){
+    var b = menor ? "Desvantagem" : "Vantagem";
+    return dados === 2 ? b : dados === 3 ? b + " tripla" : dados === 4 ? b + " quádrupla" : dados === 5 ? b + " quíntupla" : b + " (" + dados + "d20)";
   },
-  /* Rola o d20 com vantagem: devolve {r: o maior, rolls: todos} */
-  d20: function(dados, die){
+  /* Linha que explica a rolagem ("" quando não há vantagem nem desvantagem) */
+  vantagemTxt: function(vt){
+    if(!vt || (!vt.fontes.length && !(vt.contra || []).length)){ return ""; }
+    var c = vt.contra || [], partes = (vt.fontes.length ? vt.fontes.join(", ") : "") + (c.length ? (vt.fontes.length ? " − " : "") + c.join(", ") : "");
+    if(vt.dados <= 1){ return "Vantagem e desvantagem se anulam: " + partes; }
+    return this.vantagemNome(vt.dados, vt.menor) + ": " + partes;
+  },
+  /* Rola o d20 com vantagem (fica o maior) ou desvantagem (menor = true: fica o menor) */
+  d20: function(dados, die, menor){
     var rolls = [];
     for(var i = 0; i < Math.max(1, dados || 1); i++){ rolls.push(die(20)); }
-    return {r: Math.max.apply(null, rolls), rolls: rolls};
+    return {r: (menor ? Math.min : Math.max).apply(null, rolls), rolls: rolls};
   },
   /* Iniciativa dominante (Maestro): na 1ª rodada, quem tem a maior iniciativa ganha +1 ação padrão.
      chave = "início|rodada|ficha da vez"; parts = peças do combate (com ini). Empate na maior também vale. */

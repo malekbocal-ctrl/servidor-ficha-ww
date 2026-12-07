@@ -506,7 +506,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="common.js?v=11"></script>
+<script src="common.js?v=12"></script>
 <script>
 (function(){
   /* Tabuleiro de N × N casas; cada casa vale M_CASA metros (9 m = 6 casas) */
@@ -1217,9 +1217,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     if(fx.t === "vantagem"){   // Incentivar: vantagem até o fim do próximo turno do alvo (soma com as outras: cada vantagem é mais um d20)
       var pv = part(alvo);
       if(!pv){ return Promise.reject(new Error(quem + " não está no tabuleiro.")); }
-      var ja = window.WW_REGRAS ? window.WW_REGRAS.vantagem({classes: (F[alvo] && F[alvo].cls) || []}, "CC", condsOf(pv.cond)).dados : 1;
       if(!addCond(pv, "Vantagem (" + (item || "Incentivar") + ")", 1)){ return Promise.reject(new Error("máximo de condições.")); }
-      return Promise.resolve(quem + " ganha vantagem" + (ja > 1 ? " (já tinha: fica com " + window.WW_REGRAS.vantagemNome(ja + 1).toLowerCase() + ")" : "") + " por 1 turno");
+      var agora = window.WW_REGRAS ? window.WW_REGRAS.vantagemTxt(window.WW_REGRAS.vantagem({classes: (F[alvo] && F[alvo].cls) || []}, "CC", condsOf(pv.cond))) : "";
+      return Promise.resolve(quem + " ganha vantagem por 1 turno" + (agora ? " (no ataque: " + agora.toLowerCase() + ")" : ""));
     }
     if(fx.t === "acerto"){
       var p = part(alvo), n = Math.max(1, num(fx.n) || 1), t = Math.max(1, num(fx.d) || 1);
@@ -1328,11 +1328,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       }
       var bon = acBonus(pid), t = kind === "tec" ? "TC" : (g.cur.t || "CC"), m = modOf(g.d, t, info(pid).npc) + bon;
       /* vantagem (classe e condições "Vantagem…" da peça): rola 2 ou 3 d20 e fica o maior */
-      var vt = window.WW_REGRAS ? window.WW_REGRAS.vantagem(g.d.S, t, part(pid) ? condsOf(part(pid).cond) : []) : {dados: 1, fontes: []};
-      var rr = window.WW_REGRAS ? window.WW_REGRAS.d20(vt.dados, die) : {r: die(20), rolls: []};
+      var vt = window.WW_REGRAS ? window.WW_REGRAS.vantagem(g.d.S, t, part(pid) ? condsOf(part(pid).cond) : []) : {dados: 1, fontes: [], contra: []};
+      var rr = window.WW_REGRAS ? window.WW_REGRAS.d20(vt.dados, die, vt.menor) : {r: die(20), rolls: []};
       var r = rr.r, tot = r + m, cr = r >= 19;   // crítico: 19 ou 20
-      var dTxt = vt.dados > 1 ? (vt.dados === 3 ? "3d20" : "2d20") + " [" + rr.rolls.join(", ") + "] → " + r : "d20 [" + r + "]";
-      var vTxt = vt.dados > 1 ? window.WW_REGRAS.vantagemNome(vt.dados) + ": " + vt.fontes.join(", ") : "";
+      var dTxt = vt.dados > 1 ? vt.dados + "d20 [" + rr.rolls.join(", ") + "] → " + r : "d20 [" + r + "]";
+      var vTxt = window.WW_REGRAS ? window.WW_REGRAS.vantagemTxt(vt) : "";
       var rotulo = kind === "tec" ? "Técnica" : g.cur === FREE ? "Freestyle" : t;
       body.textContent = "";
       var res = el("div", "res");
