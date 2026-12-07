@@ -1679,8 +1679,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         sel = p.id; drawReach();
         board.querySelectorAll(".tok.sel").forEach(function(o){ o.classList.remove("sel"); }); t.classList.add("sel");
       }
-      drag = {p:p, t:t, sx:ev.clientX, sy:ev.clientY, moved:false, ox:p.x * zoom, oy:p.y * zoom};
-      t.setPointerCapture(ev.pointerId);
+      drag = {p:p, t:t, id:ev.pointerId, sx:ev.clientX, sy:ev.clientY, moved:false, ox:p.x * zoom, oy:p.y * zoom};
+      try { t.setPointerCapture(ev.pointerId); } catch(e){}   // sem captura, o "soltar" ainda chega pelo documento
     });
     t.addEventListener("pointermove", function(ev){
       if(!drag || drag.t !== t){ return; }
@@ -1691,14 +1691,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     });
     function end(ev){
       if(!drag || drag.t !== t){ return; }
-      var d = drag; drag = null; t.classList.remove("drag");
-      if(d.moved && ev.type === "pointerup"){
-        var c0 = clampCell(cellFromEvent(ev)), c = travar(p, c0);
-        if(c.x !== c0.x || c.y !== c0.y){ say("Parou no limite do deslocamento deste turno.", "err"); }
-        moveTo(p, c.x, c.y);
-      }
-      if(pendingRemote){ var pr = pendingRemote; pendingRemote = null; onRow(pr); }
-      select(p.id);
+      endDrag(ev);
     }
     t.addEventListener("pointerup", end);
     t.addEventListener("pointercancel", end);
@@ -1830,9 +1823,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   function render(force){
     var ae = document.activeElement;
     var focusId = ae && ae.classList && ae.classList.contains("tok") ? ae.getAttribute("data-id") : null;
-    Array.prototype.slice.call(board.children).forEach(function(c){ if(!c.classList.contains("fxl")){ c.remove(); } });   // tiros em andamento ficam
-    if(C.bg){ board.appendChild(bgLayer(C.bg)); }
-    C.parts.forEach(function(p){ board.appendChild(mkToken(p)); });
+    var held = drag && drag.t && drag.t.parentNode === board && part(drag.p.id) === drag.p ? drag.t : null;
+    if(drag && !held){ cancelDrag(); }
+    // tiros em andamento ficam; a peça que está sendo segurada também (tirá-la do tabuleiro perderia o "soltar")
+    Array.prototype.slice.call(board.children).forEach(function(c){ if(!c.classList.contains("fxl") && c !== held){ c.remove(); } });
+    if(C.bg){ board.insertBefore(bgLayer(C.bg), board.firstChild); }
+    C.parts.forEach(function(p){ if(!held || p.id !== drag.p.id){ board.appendChild(mkToken(p)); } });
     drawReach(); drawAim(); zerarVez();
     if(focusId){ var t = board.querySelector('[data-id="' + focusId + '"]'); if(t){ t.focus({preventScroll:true}); } }
     /* enquanto o mestre digita na lista (iniciativa, dano, condição), ela não é redesenhada pela atualização automática */
@@ -1877,10 +1873,47 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   }
 
   /* ---- Linha do combate (Supabase) ---- */
-  var pendingRemote = null;
+  var pendingRemote = null, pendingSince = 0;
+  /* Fim do arraste de uma peça: move (se andou) e aplica o que chegou do banco enquanto ela estava segura */
+  function endDrag(ev){
+    var d = drag; if(!d){ return; }
+    drag = null; d.t.classList.remove("drag");
+    if(d.moved && ev.type === "pointerup"){
+      var c0 = clampCell(cellFromEvent(ev)), c = travar(d.p, c0);
+      if(c.x !== c0.x || c.y !== c0.y){ say("Parou no limite do deslocamento deste turno.", "err"); }
+      moveTo(d.p, c.x, c.y);
+    }
+    if(pendingRemote){ var pr = pendingRemote; pendingRemote = null; onRow(pr); }
+    select(d.p.id);
+  }
+  function cancelDrag(){
+    if(!drag){ return; }
+    if(drag.t){ drag.t.classList.remove("drag"); }
+    drag = null;
+  }
+  /* Rede de segurança: se o "soltar" não chegou na peça nem no tabuleiro (peça redesenhada, toque cancelado),
+     ele ainda passa pelo documento e encerra o arraste ou a mira. */
+  ["pointerup", "pointercancel"].forEach(function(tp){
+    document.addEventListener(tp, function(ev){
+      if(drag && ev.pointerId === drag.id){ endDrag(ev); }
+      if(aim && aim.phase === "drag" && ev.pointerId === aim.pid){ endAimDrag(ev); }
+    });
+  });
+  window.addEventListener("blur", function(){   // trocou de janela/app no meio do toque
+    if(!drag){ return; }
+    cancelDrag();
+    if(pendingRemote){ var pr = pendingRemote; pendingRemote = null; onRow(pr); } else { render(); }
+  });
   function onRow(row){
     if(!row){ return; }
-    if(drag || (aim && aim.phase === "drag")){ pendingRemote = row; return; }
+    if(drag || (aim && aim.phase === "drag")){
+      if(!pendingSince){ pendingSince = Date.now(); }
+      if(Date.now() - pendingSince < 6000){ pendingRemote = row; return; }
+      // segurando há mais de 6 s (ou o "soltar" se perdeu): solta e aplica, para a tela não ficar parada
+      cancelDrag();
+      if(aim && aim.phase === "drag"){ aim = null; drawAim(); }
+    }
+    pendingSince = 0; pendingRemote = null;
     var wasActive = ROW.ativo, prevStart = ROW.iniciado_em;
     ROW.ativo = !!row.ativo; ROW.iniciado_em = row.iniciado_em || null;
     if(me.master){
