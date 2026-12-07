@@ -246,6 +246,7 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid va
 .amenu .dmg .out b{font-size:1.2rem}
 .amenu .dmg .note{flex:1 0 100%;font-size:.82rem;color:var(--muted)}
 .amenu .dmg .note.ok{color:var(--fillb)} .amenu .dmg .note.err{color:var(--red)}
+.amenu .gdx input[type=text]{width:15ch}
 button.gd{border-color:var(--gold);color:var(--gold)}
 button.gd:hover:not(:disabled){background:var(--gold);color:#14283b}
 
@@ -1279,6 +1280,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       var dc = el("small", "", ""); dc.style.cssText = "display:block;color:var(--muted);font-size:.82rem"; res.appendChild(dc);
       body.appendChild(res);
       body.appendChild(damageBox(a, g, kind, cr));
+      var gbx = golpeBox(a, g); if(gbx){ body.appendChild(gbx); }
       var ft = el("footer"); ft.appendChild(el("span", "sp"));
       var ok = el("button", "mini", "Fechar"); ok.type = "button"; ok.addEventListener("click", closeMenu); ft.appendChild(ok);
       body.appendChild(ft); (body.querySelector(".dmg button") || ok).focus({preventScroll:true});
@@ -1506,6 +1508,81 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     return box;
   }
 
+  /* =====================================================================
+     Golpe de doutrina (classe Infantaria, "3x por combate"): depois de acertar, além do dano,
+     dá para aplicar uma condição no alvo. Aplicar gasta 1 uso da habilidade na ficha de quem atacou.
+     O mestre aplica na hora; o jogador manda um pedido, e o uso só é gasto quando o mestre aplica.
+     ===================================================================== */
+  var GOLPE_SUG = ["Sangrando", "Queimando", "Atordoado"];
+  function golpeOf(d){
+    var S = (d && d.S) || {}, it = (Array.isArray(S.ativas) ? S.ativas : []).filter(function(x){ return normName(x && x.n) === "golpededoutrina"; })[0];
+    if(!it){ return null; }
+    var x = costUses(it.c) || 3, u = d.uses ? num(d.uses[it.id]) : null;
+    return {it: it, max: x, left: u === null ? x : Math.max(0, Math.min(u, x))};
+  }
+  /* Só o mestre: gasta 1 uso na ficha de quem atacou e põe a condição no alvo. Devolve uma frase do que mudou. */
+  function aplicarGolpe(de, itId, alvo, n, t){
+    var quem = info(alvo).nome || "Personagem", restam = 0;
+    if(!part(alvo)){ return Promise.reject(new Error(quem + " não está no tabuleiro.")); }
+    if(condsOf(part(alvo).cond).length >= 12){ return Promise.reject(new Error("máximo de 12 condições em " + quem + ".")); }
+    return window.WW_FICHA.patch(de, function(d){
+      var g = golpeOf(d);
+      if(!g || String(g.it.id) !== String(itId)){ throw new Error("o Golpe de doutrina não está mais na ficha."); }
+      if(g.left <= 0){ throw new Error("sem usos do Golpe de doutrina neste combate."); }
+      d.uses = (d.uses && typeof d.uses === "object") ? d.uses : {};
+      d.uses[g.it.id] = g.left - 1; restam = g.left - 1;
+    }).then(function(){
+      var p = part(alvo);
+      if(!p || !addCond(p, n, t)){ throw new Error(quem + " saiu do tabuleiro ou está no máximo de condições (o uso já foi gasto)."); }
+      return quem + ": + " + n + (t ? " (" + t + (t === 1 ? " turno" : " turnos") + ")" : "") + " · restam " + restam + (restam === 1 ? " uso" : " usos");
+    });
+  }
+  function golpeBox(a, g){
+    var gd = golpeOf(g.d); if(!gd || !a.tid){ return null; }
+    var pid = a.p.id, nome = info(pid).nome || "Personagem";
+    var box = el("div", "dmg gdx");
+    box.appendChild(el("div", "tt", "Golpe de doutrina (" + gd.left + "/" + gd.max + " usos): se acertou, aplique uma condição em " + a.alvo));
+    var cn = el("input"), cd = el("input"), bt = el("button", "pri", "Aplicar condição (−1 uso)"), note = el("div", "note"); note.hidden = true;
+    cn.type = "text"; cn.maxLength = 40; cn.placeholder = "Condição"; cn.setAttribute("list", "cond-presets"); cn.setAttribute("aria-label", "Condição do Golpe de doutrina"); cn.style.width = "15ch";
+    cd.type = "number"; cd.min = "1"; cd.max = "99"; cd.inputMode = "numeric"; cd.placeholder = "turnos"; cd.title = "Turnos (vazio = sem prazo)"; cd.setAttribute("aria-label", "Duração da condição em turnos (vazio = sem prazo)");
+    bt.type = "button";
+    GOLPE_SUG.forEach(function(sg){
+      var c = el("button", "mini", sg); c.type = "button";
+      c.addEventListener("click", function(){ cn.value = sg; cd.focus(); });
+      box.appendChild(c);
+    });
+    box.appendChild(cn); box.appendChild(cd); box.appendChild(bt); box.appendChild(note);
+    function sayN(t, c){ note.hidden = false; note.textContent = t; note.className = "note" + (c ? " " + c : ""); }
+    function trava(v){ box.querySelectorAll("button,input").forEach(function(x){ x.disabled = v; }); }
+    if(gd.left <= 0){ trava(true); sayN("Sem usos neste combate (o botão Restaurar usos fica na ficha).", "err"); return box; }
+    function go(){
+      var n = cn.value.trim().slice(0, 40); if(!n){ cn.focus(); return; }
+      var t = num(cd.value); t = t && t > 0 ? Math.min(99, t) : null;
+      var desc = n + (t ? " (" + t + (t === 1 ? " turno" : " turnos") + ")" : "");
+      var texto = "🌀 " + nome + " → " + a.alvo + ": Golpe de doutrina · " + desc;
+      var dados = {ficha: a.tid, alvo_nome: a.alvo, de: pid, golpe: gd.it.id, cond: n, t: t};
+      trava(true);
+      if(me.master){
+        sayN("Aplicando…");
+        aplicarGolpe(pid, gd.it.id, a.tid, n, t).then(function(r){
+          sayN("Aplicado ✓ " + r, "ok"); dados.resultado = r; log("condicao", texto, dados, "aplicado");
+          dcRoll(pid, "🌀 **" + nome + "** → **" + a.alvo + "** — Golpe de doutrina: " + desc, null);
+        }, function(e){ trava(false); sayN("Não foi possível aplicar: " + (e && e.message || e), "err"); });
+        return;
+      }
+      sayN("Enviando o pedido ao mestre…");
+      log("condicao", texto, dados, "pendente").then(function(row){
+        if(row){
+          sayN("Pedido enviado ao mestre ✓ O uso é gasto quando ele aplicar.", "ok");
+          dcRoll(pid, "🌀 **" + nome + "** → **" + a.alvo + "** — Golpe de doutrina: " + desc, null);
+        } else { trava(false); sayN("Não foi possível enviar. Avise o mestre: " + desc + " em " + a.alvo + ".", "err"); }
+      });
+    }
+    bt.addEventListener("click", go);
+    [cn, cd].forEach(function(x){ x.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); go(); } }); });
+    return box;
+  }
+
   /* ---- Pedidos de dano e desfazer (só o mestre) ----
      Primeiro "reserva" o registro (muda o estado só se ainda estiver como esperado),
      depois mexe na ficha. Assim dois cliques, ou duas abas, nunca aplicam o mesmo dano duas vezes. */
@@ -1517,6 +1594,17 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   }
   function applyPending(e){
     var d = e.dados || {}, v = Math.abs(num(d.valor) || 0), campo = d.campo === "est" ? "est" : "hp";
+    if(d.golpe !== undefined && d.golpe !== null && d.cond){   // pedido do Golpe de doutrina: condição no alvo e 1 uso a menos
+      if(!d.ficha || !d.de){ return Promise.reject(new Error("pedido sem alvo.")); }
+      return claimLog(e.id, "pendente", "aplicado").then(function(){
+        return aplicarGolpe(d.de, d.golpe, d.ficha, String(d.cond).slice(0, 40), num(d.t)).then(function(t){
+          var nd = {}; Object.keys(d).forEach(function(k){ nd[k] = d[k]; }); nd.resultado = t;
+          return sb.from("combate_log").update({dados: nd}).eq("id", e.id).then(function(){ logSoon(); return t; });
+        }, function(err){
+          return sb.from("combate_log").update({estado: "pendente"}).eq("id", e.id).then(function(){ logSoon(); throw err; });
+        });
+      });
+    }
     if(d.fx){   // pedido de efeito de técnica (ex.: Blitzkrieg, Ponto Fraco)
       if(!d.ficha){ return Promise.reject(new Error("pedido sem alvo.")); }
       return claimLog(e.id, "pendente", "aplicado").then(function(){
@@ -1577,7 +1665,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       var rows = r.data || [];
       if(me.master && logLoaded){
         rows.forEach(function(e){
-          if(e.estado === "pendente" && !pendSeen[e.id] && e.autor !== me.id){ say("📨 Pedido de " + (e.dados && e.dados.fx ? "efeito" : "dano") + ": " + e.texto + ". Confirme no histórico.", "ok"); }
+          if(e.estado === "pendente" && !pendSeen[e.id] && e.autor !== me.id){ say("📨 Pedido de " + (e.dados && e.dados.cond ? "condição" : e.dados && e.dados.fx ? "efeito" : "dano") + ": " + e.texto + ". Confirme no histórico.", "ok"); }
         });
       }
       rows.forEach(function(e){ if(e.estado === "pendente"){ pendSeen[e.id] = true; } });
@@ -1608,7 +1696,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       if(e.estado === "pendente"){
         la.appendChild(el("span", "tag wait", "aguardando o mestre"));
         if(me.master){
-          la.appendChild(logBtn(dd.fx ? "Aplicar efeito" + (dd.alvo_nome ? " em " + dd.alvo_nome : "") : "Aplicar " + (num(dd.valor) || 0) + (dd.alvo_nome ? " em " + dd.alvo_nome : ""), "pri", applyPending, e));
+          la.appendChild(logBtn(dd.golpe !== undefined && dd.cond ? "Aplicar " + dd.cond + (dd.alvo_nome ? " em " + dd.alvo_nome : "") : dd.fx ? "Aplicar efeito" + (dd.alvo_nome ? " em " + dd.alvo_nome : "") : "Aplicar " + (num(dd.valor) || 0) + (dd.alvo_nome ? " em " + dd.alvo_nome : ""), "pri", applyPending, e));
           la.appendChild(logBtn("Recusar", "mini", refusePending, e));
         }
       } else if(e.estado === "aplicado"){
