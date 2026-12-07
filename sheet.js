@@ -135,6 +135,12 @@ function removeClassItems(name){
     S[k] = S[k].filter(function(x){ if(x.cls === name){ delete uses[x.id]; return false; } return true; });
   });
 }
+/* Janela de confirmação antes de apagar algo da ficha */
+var DEL_NOME = {tecnicas:"a técnica", despertar:"o despertar", ativas:"a habilidade ativa", passivas:"a habilidade passiva", ataques:"o ataque"};
+function confirmaExcluir(sec, it){
+  var n = String((it && it.n) || "").trim() || "sem nome";
+  return window.confirm("Excluir " + (DEL_NOME[sec] || "o item") + " \"" + n + "\"?\n\nIsso apaga o nome, a descrição e os usos dele. Não dá para desfazer.");
+}
 function toggleClass(c){
   var i = S.classes.indexOf(c.n);
   if(i > -1){
@@ -144,6 +150,7 @@ function toggleClass(c){
       toast("Não é possível remover " + c.n + ": sem os descontos dela suas compras passariam de " + POINTS + " pontos. Remova alguma compra antes.");
       return;
     }
+    if(!window.confirm("Remover a classe " + c.n + "?\n\nAs habilidades dessa classe saem da ficha e as aptidões grátis dela deixam de valer.")){ return; }
     S.classes = next; removeClassItems(c.n); clsPick = false; if(c.n === "Infantaria"){ S.poly = ""; }
   } else {
     if(S.classes.length >= MAX_CLASSES){ toast("Cada personagem pode ter no máximo " + MAX_CLASSES + " classes."); return; }
@@ -787,6 +794,7 @@ function mkItem(sec, it){
   ex.addEventListener("click", function(){ d.classList.toggle("open"); });
   var dl = el("button", "ico del"); dl.type = "button"; dl.textContent = "✕"; dl.setAttribute("aria-label", "Excluir " + it.n);
   dl.addEventListener("click", function(){
+    if(!confirmaExcluir(sec, it)){ return; }
     S[sec] = S[sec].filter(function(x){ return x !== it; });
     delete uses[it.id];
     if(sec === "despertar"){ awakened = false; stopAwakeMusic(); }
@@ -941,6 +949,7 @@ function mkAttack(it){
   ex.addEventListener("click", function(){ d.classList.toggle("open"); });
   var dl = el("button", "ico del"); dl.type = "button"; dl.textContent = "✕"; dl.setAttribute("aria-label", "Excluir " + it.n);
   dl.addEventListener("click", function(){
+    if(!confirmaExcluir("ataques", it)){ return; }
     S.ataques = S.ataques.filter(function(x){ return x !== it; });
     renderAll(); show();
   });
@@ -1115,6 +1124,7 @@ document.getElementById("reset-uses").addEventListener("click", function(){ rese
   }
   rm.addEventListener("click", function(ev){
     ev.preventDefault(); ev.stopPropagation();
+    if(!window.confirm("Remover a imagem do personagem?")){ return; }
     var old = cur; cur = "";
     CLOUD.savePortrait("").then(function(ok){ if(ok !== false && CLOUD.removeStored){ CLOUD.removeStored(old); } });
     setImg(""); file.value = "";

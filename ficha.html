@@ -714,7 +714,7 @@ body:not(.play) .item.awake .use{display:none}
       });
     }, 5000);
     var s = document.createElement("script");
-    s.src = "sheet.js?v=24";
+    s.src = "sheet.js?v=25";
     s.onload = function(){ window.CLOUD.armed = true; msg.hidden = true; main.classList.remove("loading"); say("Salvo na nuvem ✓", "ok"); };
     s.onerror = function(){ fail("Não foi possível carregar o arquivo sheet.js."); };
     document.body.appendChild(s);
