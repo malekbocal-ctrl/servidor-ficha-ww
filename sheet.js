@@ -49,7 +49,7 @@ var CLASSES = [
   ]},
   {n:"Maestro", tag:"Apoio à tripulação e controle de turnos", free:{}, items:[
     ["ativas","Incentivar","3x por combate","Dá vantagem nos testes de companheiros de tripulação."],
-    ["passivas","Ação de movimento cedida","","Pode abrir mão da sua ação de movimento para que um companheiro tenha uma ação de movimento extra no próximo turno."],
+    ["ativas","Ação de movimento cedida","","Pode abrir mão da sua ação de movimento para que um companheiro tenha uma ação de movimento extra no próximo turno.","mov"],
     ["passivas","Iniciativa dominante","","Sempre que tirar o maior resultado de iniciativa em um combate, começa podendo atacar duas vezes ou se movimentar duas vezes."],
     ["ativas","Maestro dos turnos","1x por sessão","Define a ordem dos turnos em um combate: decide quem vai primeiro, segundo, por último e assim por diante."]
   ]}
@@ -109,8 +109,26 @@ function syncClasse(){
   var e = document.querySelector('.ed-id[data-k="classe"]');
   if(e){ e.textContent = S.ident.classe; }
 }
+/* Item de habilidade de classe: [seção, nome, custo, descrição, tipo de ação (opcional)] */
+function classItem(a, id, cls){ var o = {id:id, n:a[1], c:a[2], d:a[3], cls:cls}; if(a[4]){ o.act = a[4]; } return o; }
+/* Fichas antigas: cada habilidade de classe vai para a seção (ativa ou passiva) que a classe define hoje.
+   Mantém o id, os usos e o tipo de ação já escolhido. Devolve true se mudou algo. */
+function reclassify(){
+  var mudou = false;
+  SECS.forEach(function(k){
+    S[k] = S[k].filter(function(x){
+      var c = x && x.cls ? classObj(x.cls) : null;
+      var def = c ? c.items.filter(function(a){ return a[1] === x.n; })[0] : null;
+      if(!def || def[0] === k || SECS.indexOf(def[0]) < 0){ return true; }
+      if(def[4] && !x.act){ x.act = def[4]; }
+      S[def[0]].push(x); mudou = true;
+      return false;
+    });
+  });
+  return mudou;
+}
 function addClassItems(c){
-  c.items.forEach(function(a){ S[a[0]].push({id:nid++, n:a[1], c:a[2], d:a[3], cls:c.n}); });
+  c.items.forEach(function(a){ S[a[0]].push(classItem(a, nid++, c.n)); });
 }
 function removeClassItems(name){
   SECS.forEach(function(k){
@@ -1137,6 +1155,13 @@ function loadSaved(sv){
   markDerived();
   return true;
 }
+/* A ficha foi ajustada sozinha ao abrir (ex.: habilidade de classe mudou de passiva para ativa):
+   grava assim que a ficha estiver pronta para salvar na nuvem. */
+var migT = null;
+function salvarMigracao(){
+  clearTimeout(migT);
+  migT = setTimeout(function w(){ if(CLOUD.armed){ save(); } else { migT = setTimeout(w, 500); } }, 300);
+}
 function normalizeS(){
   S.classes = Array.isArray(S.classes) ? S.classes.filter(function(c, i, a){ return classObj(c) && a.indexOf(c) === i; }).slice(0, MAX_CLASSES) : [];
   if(!S.apt || typeof S.apt !== "object" || Array.isArray(S.apt)){ S.apt = {}; }
@@ -1150,6 +1175,7 @@ function normalizeS(){
     S.act[k + "Used"] = isNaN(u) ? 0 : Math.max(-9, Math.min(u, S.act[k + "Max"]));   // negativo = ações extras ganhas (ex.: Blitzkrieg)
   });
   APTS.forEach(function(a){ var v = parseInt(S.apt[a.n], 10); S.apt[a.n] = isNaN(v) || v < 0 ? 0 : v; });
+  if(reclassify()){ salvarMigracao(); }
   /* Textos antigos do Combatente: Bloquear agressivo e Determinação +1 agora são aptidões grátis */
   S.passivas.forEach(function(x){
     if(x.cls === "Combatente" && x.d === "+1 ponto de determinação."){ x.d = "+1 ponto de determinação: ganha mais uma aptidão Duro de Matar grátis."; }
@@ -1341,7 +1367,7 @@ function impApply(p){
       });
       ach.forEach(function(n){
         if((s.classes || []).indexOf(n) > -1){ return; }
-        classObj(n).items.forEach(function(a){ s[a[0]].push({id:sv.nid++, n:a[1], c:a[2], d:a[3], cls:n}); });
+        classObj(n).items.forEach(function(a){ s[a[0]].push(classItem(a, sv.nid++, n)); });
       });
       s.classes = ach; s.ident.classe = ach.join(" / ");
       if(ach.indexOf("Infantaria") < 0){ s.poly = ""; }
