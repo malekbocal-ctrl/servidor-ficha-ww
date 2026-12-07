@@ -275,13 +275,15 @@ function spendAct(k){
 }
 function newTurn(){
   var b = Math.max(0, Math.min(9, parseInt(S.act.padBonus, 10) || 0));   // ação extra ganha antes (ex.: Blitzkrieg)
-  S.act.padUsed = -b; S.act.movUsed = 0; delete S.act.padBonus; actHist = []; show();
+  var mb = Math.max(0, Math.min(9, parseInt(S.act.movBonus, 10) || 0));  // Ação de movimento cedida
+  S.act.padUsed = -b; S.act.movUsed = -mb; delete S.act.padBonus; delete S.act.movBonus; actHist = []; show();
 }
 /* Chegou a vez desta ficha no combate (aviso do common.js): zera as ações uma vez por turno */
 window.addEventListener("ww-turno", function(ev){
   var d = ev.detail || {};
   if(String(d.ficha) !== String(CLOUD.id) || !window.WW_TURNO){ return; }
-  if(window.WW_TURNO.zerar(S.act, d.chave)){ actHist = []; show(); }
+  var row = window.WW_COMBATE, parts = row && row.estado && Array.isArray(row.estado.parts) ? row.estado.parts : [];
+  if(window.WW_TURNO.zerar(S.act, d.chave, S, parts)){ actHist = []; show(); }
 });
 function moveDM(){
   var b = $id("dm"), slot = $id("ses-dm-slot"); if(!b || !slot){ return; }
@@ -348,9 +350,9 @@ function updActs(){
     var max = actMax(k), rem = Math.max(0, max - actUsed(k));
     r.n.textContent = rem + "/" + max; r.v.textContent = max;
     r.hx.classList.toggle("out", rem <= 0);
-    var bn = k === "pad" ? Math.max(0, parseInt(S.act.padBonus, 10) || 0) : 0;   // ação extra que entra no próximo turno
+    var bn = Math.max(0, parseInt(S.act[k + "Bonus"], 10) || 0);   // ação extra que entra no próximo turno
     r.hx.setAttribute("aria-label", "Ações " + ACT_TXT[k] + ": " + rem + " de " + max + " restantes" + (bn ? ", mais " + bn + " no próximo turno" : "") + ". Clique para gastar uma.");
-    r.hx.title = bn ? "+" + bn + " ação padrão extra no próximo turno" : "";
+    r.hx.title = bn ? "+" + bn + " ação " + ACT_TXT[k] + " extra no próximo turno" : "";
     r.hx.classList.toggle("bonus", bn > 0);
     r.mn.disabled = r.smn.disabled = max <= 0; r.pl.disabled = r.spl.disabled = max >= 9;
   });
@@ -368,7 +370,7 @@ function updSession(){
     $id("ses-" + g[1] + "b").style.width = (m > 0 ? 100 * s.value / m : 0) + "%";
   });
   var kv = $id("ses-kv"); kv.textContent = "";
-  [["Deslocamento", deslTxt(deslM(A.agi))],["Esquiva", 5 + A.agi + BONUS.esqv], ["CC", fmtMod(atkMod("CC"))],
+  [["Deslocamento", deslTxt(deslM(A.agi))],["Esquiva", 5 + A.agi + BONUS.esqv + aptB("esqv")], ["CC", fmtMod(atkMod("CC"))],
    ["CD", fmtMod(atkMod("CD"))], ["Freestyle", fmtMod(atkMod("FS"))], ["Técnica", fmtMod(atkMod("TC"))]].forEach(function(x){
     var d = el("div"), s = el("span"), b = el("b");
     s.textContent = x[0]; b.textContent = x[1];
@@ -477,7 +479,22 @@ function effAttrs(){
   Object.keys(BASE).forEach(function(k){ A[k] = BASE[k] + (B[k] || 0); });
   return A;
 }
-function markDerived(){ var A = effAttrs(); lastHM = Math.max(0, A.vig * 20); lastEM = Math.max(0, A.eng * 5); }
+/* Vida máxima: Vigor × 20, +50 com Parrudo */
+function hpMaxOf(vig){ return window.WW_REGRAS ? window.WW_REGRAS.hpMax(vig, S) : Math.max(0, vig * 20); }
+/* Bônus automáticos das aptidões (Boxe, Atirador, Black Leg) e de onde vêm */
+function aptB(k){ return window.WW_REGRAS ? (window.WW_REGRAS.aptBonus(S)[k] || 0) : 0; }
+function aptFontes(k){
+  var R = window.WW_REGRAS, f = []; if(!R){ return f; }
+  var bx = R.aptN(S, "Boxe");
+  if((k === "cc" || k === "esqv") && bx){ f.push(bx > 1 ? "Boxe ×" + bx : "Boxe"); }
+  if(k === "cc" && R.blackLeg(S)){ f.push("Black Leg"); }
+  if(k === "cd" && R.aptN(S, "Atirador") > 0){ f.push("Atirador"); }
+  return f;
+}
+/* Acuidade (CC/CD) e Versátil (FS/TC): a chavinha só liga se a aptidão foi obtida */
+function swApt(k){ return (k === "cc" || k === "cd") ? "Acuidade" : "Versátil"; }
+function swOk(k){ var n = swApt(k); return ((parseInt(S.apt[n], 10) || 0) + freeApt(n)) > 0; }
+function markDerived(){ var A = effAttrs(); lastHM = hpMaxOf(A.vig); lastEM = Math.max(0, A.eng * 5); }
 
 function derivedOf(n, A){
   if(n.indexOf("(CC)") > -1){ return [5, SW.cc ? A.des : A.fo]; }
@@ -517,7 +534,7 @@ bindGauge(hp, hpc, hpm); bindGauge(est, estc, estm);
 var lastAw = null;
 function renderStats(){
   var A = effAttrs();
-  var hm = Math.max(0, A.vig * 20), em = Math.max(0, A.eng * 5);
+  var hm = hpMaxOf(A.vig), em = Math.max(0, A.eng * 5);
   if(hm !== lastHM){
     var awOff = lastAw === true && !awakened, dh = lastHM === null ? 0 : hm - lastHM;
     var oldHp = +hp.value, newHp = Math.max(0, oldHp + dh);
@@ -537,14 +554,20 @@ function renderStats(){
     else {
       d = derivedOf(n, A); db = derivedOf(n, BASE);
       if(d){
-        var bk = bonusKey(n), bn = BONUS[bk] || 0;
-        val = d[0] + d[1] + bn; base = db[0] + db[1];
-        if(f){ f.textContent = d[0] + " + " + d[1] + (bn ? " " + (bn < 0 ? "− " : "+ ") + Math.abs(bn) : ""); }
+        var bk = bonusKey(n), bn = BONUS[bk] || 0, ab = aptB(bk);
+        val = d[0] + d[1] + bn + ab; base = db[0] + db[1];
+        if(f){ f.textContent = d[0] + " + " + d[1] + (bn ? " " + (bn < 0 ? "− " : "+ ") + Math.abs(bn) : "") + (ab ? " + " + ab + " (" + aptFontes(bk).join(", ") + ")" : ""); }
       }
     }
     if(val !== null){ v.textContent = val; v.classList.toggle("up", val > base); }
   });
-  document.querySelectorAll(".sw input").forEach(function(i){ i.checked = !!SW[i.getAttribute("data-k")]; });
+  document.querySelectorAll(".sw input").forEach(function(i){
+    var k = i.getAttribute("data-k"), ok = swOk(k);
+    i.checked = !!SW[k];
+    i.disabled = !ok && !SW[k];   // sem a aptidão: não liga (se já estava ligada, ainda dá para desligar)
+    i.parentNode.classList.toggle("off", i.disabled);
+    i.parentNode.title = i.disabled ? "Compre a aptidão " + swApt(k) + " para usar" : i.parentNode.getAttribute("data-t");
+  });
   document.getElementById("desl").textContent = deslTxt(deslM(A.agi));
   syncGauges();
 }
@@ -582,8 +605,9 @@ function addSwitches(){
     i.setAttribute("aria-label", name + " em " + n);
     lb.title = k === "cc" ? "Ligado: soma Destreza em vez de Força" :
                k === "fs" ? "Ligado: soma Destreza em vez de Força" : "Ligado: soma Força em vez de Destreza";
+    lb.setAttribute("data-t", lb.title);
     tx.textContent = name;
-    i.addEventListener("change", function(){ SW[k] = i.checked; show(); });
+    i.addEventListener("change", function(){ if(i.checked && !swOk(k)){ i.checked = false; toast("Compre a aptidão " + name + " para usar."); return; } SW[k] = i.checked; show(); });
     lb.appendChild(i); lb.appendChild(t); lb.appendChild(tx);
     s.appendChild(lb);
   });
@@ -640,7 +664,13 @@ function acCombate(){
 window.addEventListener("ww-combate", function(){ rollAtkLabels(); if(isPlay()){ updSession(); } });
 function atkMod(t){
   var A = effAttrs(), ac = acCombate();
-  return ac + (t === "CD" ? 5 + (SW.cd ? A.fo : A.des) + BONUS.cd : t === "FS" ? 4 + (SW.fs ? A.des : A.fo) + BONUS.fs : t === "TC" ? 2 + (SW.tc ? A.fo : A.des) + BONUS.tc : 5 + (SW.cc ? A.des : A.fo) + BONUS.cc);
+  return ac + (t === "CD" ? 5 + (SW.cd ? A.fo : A.des) + BONUS.cd + aptB("cd") : t === "FS" ? 4 + (SW.fs ? A.des : A.fo) + BONUS.fs : t === "TC" ? 2 + (SW.tc ? A.fo : A.des) + BONUS.tc : 5 + (SW.cc ? A.des : A.fo) + BONUS.cc + aptB("cc"));
+}
+/* Condições desta ficha no combate ativo (para a vantagem do Incentivar) */
+function condsCombate(){
+  var row = window.WW_COMBATE, e = row && row.ativo && row.estado;
+  var p = e && Array.isArray(e.parts) ? e.parts.filter(function(x){ return String(x.id) === String(CLOUD.id); })[0] : null;
+  return p && Array.isArray(p.cond) ? p.cond : [];
 }
 function fmtMod(n){ return (n < 0 ? "−" : "+") + Math.abs(n); }
 function rollAtkLabels(){
@@ -648,7 +678,7 @@ function rollAtkLabels(){
 }
 
 function snap(){
-  var o = {S:S, BASE:BASE, BONUS:BONUS, SW:SW, seed2:true, uses:uses, nid:nid, aw:awakened,
+  var o = {S:S, BASE:BASE, BONUS:BONUS, SW:SW, seed2:true, calc2:true, uses:uses, nid:nid, aw:awakened,
     hp:hp.value, est:est.value, hpm:hp.max, estm:est.max};
   if(POINTS !== POINTS_PADRAO){ o.ptsMax = POINTS; }
   return o;
@@ -873,19 +903,23 @@ function mkAttack(it){
   function dmgLabel(){ bd.innerHTML = ICON_SWORD + (critNext ? "Dano +2d" : "Dano"); bd.title = critNext ? "Crítico: o dano rola 2 dados a mais" : "Rolar dano"; }
   tp.addEventListener("change", function(){ it.t = tp.value; show(); });
   b.addEventListener("click", function(){
-    var r = die(20), m = atkMod(it.t), tot = r + m, cr = isCrit(r);
+    var vt = window.WW_REGRAS ? window.WW_REGRAS.vantagem(S, it.t, condsCombate()) : {dados: 1, fontes: []};
+    var rr = window.WW_REGRAS ? window.WW_REGRAS.d20(vt.dados, die) : {r: die(20), rolls: []};
+    var r = rr.r, m = atkMod(it.t), tot = r + m, cr = isCrit(r);
+    var dN = vt.dados > 1 ? vt.dados + "d20" : "d20", dL = vt.dados > 1 ? rr.rolls.join(", ") + " → " + r : String(r);
+    var vTxt = vt.dados > 1 ? window.WW_REGRAS.vantagemNome(vt.dados) + ": " + vt.fontes.join(", ") : "";
     critNext = cr; dmgLabel();
     var cls = cr ? "crit" : r === 1 ? "fail" : "";
-    res.innerHTML = it.t + " · d20 [<span class=\"" + cls + "\">" + r + "</span>] " + fmtMod(m) + " = <b>" + tot + "</b>" +
-      "";
+    res.innerHTML = it.t + " · " + dN + " [<span class=\"" + cls + "\">" + dL + "</span>] " + fmtMod(m) + " = <b>" + tot + "</b>";
+    if(vTxt){ var vl = el("span", "ex"); vl.textContent = vTxt; vl.style.color = "var(--gold)"; res.appendChild(vl); }
     if(cr || r === 1){
       var ln = el("span", "ex " + (cr ? "crit" : "fail"));
       ln.textContent = cr ? CRIT_TXT : "Falha crítica...";
       res.appendChild(ln);
     }
     res.hidden = false;
-    dcSend("🎲 **" + charName() + "** — " + it.n + " (" + it.t + "): d20 [" + r + "] " + fmtMod(m) + " = **" + tot + "**" +
-      (cr ? "\n✨ " + CRIT_TXT : r === 1 ? "\n💀 Falha crítica..." : ""), res);
+    dcSend("🎲 **" + charName() + "** — " + it.n + " (" + it.t + "): " + dN + " [" + dL + "] " + fmtMod(m) + " = **" + tot + "**" +
+      (vTxt ? "\n-# " + vTxt : "") + (cr ? "\n✨ " + CRIT_TXT : r === 1 ? "\n💀 Falha crítica..." : ""), res);
   });
   bd.addEventListener("click", function(){
     var p = parseDmg(it.d) || parseDmg(it.dm);
@@ -1130,7 +1164,7 @@ document.getElementById("reset-uses").addEventListener("click", function(){ rese
   }
 })();
 
-hp.max = BASE.vig * 20; hp.value = hp.max;
+hp.max = hpMaxOf(BASE.vig); hp.value = hp.max;
 est.max = BASE.eng * 5; est.value = est.max;
 markDerived();
 
@@ -1152,12 +1186,27 @@ function loadSaved(sv){
   awakened = !!sv.aw && S.despertar.length > 0;
   if(+sv.hpm > 0){ hp.max = sv.hpm; } if(+sv.estm > 0){ est.max = sv.estm; }
   hp.value = sv.hp; est.value = sv.est;
+  if(!sv.calc2){ calc2Pend = true; }   // ficha de antes do cálculo novo: recalcula quando tudo estiver carregado
   markDerived();
   return true;
 }
 /* A ficha foi ajustada sozinha ao abrir (ex.: habilidade de classe mudou de passiva para ativa):
    grava assim que a ficha estiver pronta para salvar na nuvem. */
-var migT = null;
+var migT = null, calc2Pend = false;
+/* Recalcula uma vez as fichas antigas (Atualização 18):
+   CC e CD voltam a ser só base + atributo (Boxe, Atirador e Black Leg agora somam sozinhos; a chavinha fica como estava)
+   e a vida máxima vira Vigor × 20 (+50 com Parrudo), mexendo na vida atual pela mesma diferença. NPCs ficam como estão. */
+function migrarCalc2(){
+  if(!calc2Pend){ return; }
+  calc2Pend = false;
+  if(CLOUD.npc){ salvarMigracao(); return; }
+  try { normalizeS(); } catch(e){}
+  BONUS.cc = 0; BONUS.cd = 0;
+  var nm = hpMaxOf(effAttrs().vig), om = +hp.max || 0;
+  hp.max = nm; hp.value = Math.max(0, Math.min(nm, (+hp.value || 0) + (nm - om)));
+  markDerived();
+  salvarMigracao();
+}
 function salvarMigracao(){
   clearTimeout(migT);
   migT = setTimeout(function w(){ if(CLOUD.armed){ save(); } else { migT = setTimeout(w, 500); } }, 300);
@@ -1183,6 +1232,7 @@ function normalizeS(){
   });
 }
 try { loadSaved(CLOUD.data || null); } catch(e){}
+migrarCalc2();
 normalizeS();
 /* Ficha nova (sem dados ainda): usa o nome dado na criação, ex.: "Novo NPC" */
 if(!CLOUD.data && CLOUD.nome && !S.ident.nome){ S.ident.nome = CLOUD.nome; }
@@ -1377,14 +1427,6 @@ function impApply(p){
   var nAt = Object.keys(p.attr).length;
   Object.keys(p.attr).forEach(function(k){ sv.BASE[k] = p.attr[k]; });
   if(nAt){ feito.push(nAt + (nAt === 1 ? " atributo" : " atributos")); }
-  /* Dados de combate: o total do texto vira o bônus que falta (total − base − atributo) */
-  var B = sv.BASE, W = sv.SW || {}, base = {
-    cc: 5 + (W.cc ? B.des : B.fo), cd: 5 + (W.cd ? B.fo : B.des), esqv: 5 + B.agi,
-    fs: 4 + (W.fs ? B.des : B.fo), tc: 2 + (W.tc ? B.fo : B.des)
-  };
-  var nDa = 0;
-  Object.keys(p.dado).forEach(function(k){ sv.BONUS[k] = p.dado[k] - base[k]; nDa++; });
-  if(nDa){ feito.push("dados de combate"); }
   /* Aptidões: a lista do texto substitui as compradas (as grátis da classe não contam como compra) */
   if(p.apt){
     var paid = {}, desc = [];
@@ -1405,8 +1447,17 @@ function impApply(p){
     feito.push(nAp + (nAp === 1 ? " aptidão" : " aptidões"));
     if(desc.length){ avisos.push("Aptidões não reconhecidas (ficaram de fora): " + desc.join("; ") + "."); }
   }
-  /* Vida e Estamina: o número do texto, ou Vigor × 20 e Energia × 5; começam cheias */
-  if(p.hp !== null || p.attr.vig !== undefined){ sv.hpm = p.hp !== null ? p.hp : B.vig * 20; sv.hp = sv.hpm; feito.push("Vida"); }
+  /* Dados de combate: o total do texto vira o bônus que falta (total − base − atributo − aptidões como Boxe) */
+  var B = sv.BASE, W = sv.SW || {}, AB = window.WW_REGRAS ? window.WW_REGRAS.aptBonus(s) : {}, base = {
+    cc: 5 + (W.cc ? B.des : B.fo), cd: 5 + (W.cd ? B.fo : B.des), esqv: 5 + B.agi,
+    fs: 4 + (W.fs ? B.des : B.fo), tc: 2 + (W.tc ? B.fo : B.des)
+  };
+  var nDa = 0;
+  Object.keys(p.dado).forEach(function(k){ sv.BONUS[k] = p.dado[k] - base[k] - (AB[k] || 0); nDa++; });
+  if(nDa){ feito.push("dados de combate"); }
+  sv.calc2 = true;
+  /* Vida e Estamina: o número do texto, ou Vigor × 20 (+50 com Parrudo) e Energia × 5; começam cheias */
+  if(p.hp !== null || p.attr.vig !== undefined){ sv.hpm = p.hp !== null ? p.hp : (window.WW_REGRAS ? window.WW_REGRAS.hpMax(B.vig, s) : B.vig * 20); sv.hp = sv.hpm; feito.push("Vida"); }
   if(p.est !== null || p.attr.eng !== undefined){ sv.estm = p.est !== null ? p.est : B.eng * 5; sv.est = sv.estm; feito.push("Estamina"); }
   CLOUD.apply(sv);
   /* o H.P/Estamina do texto (ex.: Parrudo) vale mesmo se for diferente de Vigor × 20 */

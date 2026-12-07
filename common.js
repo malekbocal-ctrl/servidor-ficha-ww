@@ -70,6 +70,61 @@ window.WW_REGRAS = {
     return (parseInt(apt["Black Leg"], 10) || 0) > 0 || (S.poly === "Black Leg" && cls.indexOf("Infantaria") > -1);
   },
   parrudo: function(S){ return (parseInt(((S || {}).apt || {})["Parrudo"], 10) || 0) > 0; },
+  /* Quantas vezes a aptidão foi obtida: comprada + a da Doutrina Polivalente (Infantaria) */
+  aptN: function(S, n){
+    S = S || {};
+    var cls = Array.isArray(S.classes) ? S.classes : [];
+    return Math.max(0, parseInt((S.apt || {})[n], 10) || 0) + (S.poly === n && cls.indexOf("Infantaria") > -1 ? 1 : 0);
+  },
+  /* Bônus automáticos das aptidões nos dados de combate:
+     Boxe: +3 CC e +1 ESQV por compra · Atirador: +2 CD · Black Leg: +2 CC */
+  aptBonus: function(S){
+    var bx = this.aptN(S, "Boxe");
+    return {cc: bx * 3 + (this.blackLeg(S) ? 2 : 0), cd: this.aptN(S, "Atirador") > 0 ? 2 : 0, esqv: bx, fs: 0, tc: 0};
+  },
+  /* Vida máxima: Vigor × 20, +50 com Parrudo */
+  hpMax: function(vig, S){ return Math.max(0, (vig || 0) * 20 + (this.parrudo(S) ? 50 : 0)); },
+  /* Vantagem no teste de ataque: quantos d20 rolar (fica o maior). Sem teto: cada vantagem soma mais um d20.
+     Classe: Combatente (Artes marciais vantajosas) e Infantaria (Doutrina armada vantajosa) em todo ataque;
+     Imprudente (Freestyle vantajoso) no Freestyle. Cada classe conta como uma vantagem (Combatente + Infantaria = vantagem tripla).
+     Cada condição "Vantagem…" na peça (ex.: Incentivar) soma mais uma. t: "CC", "CD", "FS" ou "TC". */
+  vantagem: function(S, t, conds){
+    S = S || {};
+    var cls = Array.isArray(S.classes) ? S.classes : [], fontes = [];
+    if(cls.indexOf("Combatente") > -1){ fontes.push("Artes marciais vantajosas"); }
+    if(cls.indexOf("Infantaria") > -1){ fontes.push("Doutrina armada vantajosa"); }
+    if(t === "FS" && cls.indexOf("Imprudente") > -1){ fontes.push("Freestyle vantajoso"); }
+    (Array.isArray(conds) ? conds : []).forEach(function(c){
+      var n = String((c && c.n) || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+      if(n.indexOf("vantagem") === 0){ fontes.push(c.n); }
+    });
+    return {dados: 1 + fontes.length, fontes: fontes};
+  },
+  /* Nome da vantagem pelo número de d20: 2 = Vantagem, 3 = tripla, 4 = quádrupla… */
+  vantagemNome: function(dados){
+    return dados === 2 ? "Vantagem" : dados === 3 ? "Vantagem tripla" : dados === 4 ? "Vantagem quádrupla" : dados === 5 ? "Vantagem quíntupla" : "Vantagem (" + dados + "d20)";
+  },
+  /* Rola o d20 com vantagem: devolve {r: o maior, rolls: todos} */
+  d20: function(dados, die){
+    var rolls = [];
+    for(var i = 0; i < Math.max(1, dados || 1); i++){ rolls.push(die(20)); }
+    return {r: Math.max.apply(null, rolls), rolls: rolls};
+  },
+  /* Iniciativa dominante (Maestro): na 1ª rodada, quem tem a maior iniciativa ganha +1 ação padrão.
+     chave = "início|rodada|ficha da vez"; parts = peças do combate (com ini). Empate na maior também vale. */
+  dominante: function(chave, S, parts){
+    if(!chave || !S || !Array.isArray(parts)){ return false; }
+    var pp = String(chave).split("|"), vez = pp[pp.length - 1];
+    if(parseInt(pp[pp.length - 2], 10) !== 1){ return false; }
+    if(!(Array.isArray(S.classes) && S.classes.indexOf("Maestro") > -1)){ return false; }
+    var eu = parts.filter(function(p){ return p && String(p.id) === vez; })[0], mi = eu ? parseInt(eu.ini, 10) : NaN;
+    if(isNaN(mi)){ return false; }
+    // tem de ser o primeiro da ordem de iniciativa do combate (mesma ordem do tabuleiro:
+    // maior iniciativa primeiro; no empate, quem entrou antes no combate)
+    var o = parts.map(function(p, i){ var x = parseInt(p && p.ini, 10); return {p: p, i: i, v: isNaN(x) ? -Infinity : x}; })
+      .sort(function(a, b){ return (b.v - a.v) || (a.i - b.i); });
+    return !!o.length && !!o[0].p && String(o[0].p.id) === vez;
+  },
   /* Deslocamento em metros: 5 + AGI, +4 m com Black Leg, −5 m com Parrudo (nunca abaixo de 0) */
   desl: function(agi, S){ return Math.max(0, 5 + Math.max(0, agi || 0) + (this.blackLeg(S) ? 4 : 0) - (this.parrudo(S) ? 5 : 0)); },
   /* Imprudente (Movimento duplo): começa com 2 ações de movimento por turno.
@@ -94,11 +149,13 @@ window.WW_TURNO = {
     return ativo && iniciado && vez ? iniciado + "|" + (parseInt(rodada, 10) || 1) + "|" + vez : null;
   },
   /* zera as ações em S.act se ainda não foi zerado neste turno; devolve true se mudou */
-  zerar: function(act, chave){
+  zerar: function(act, chave, S, parts){
     if(!act || !chave || act.turnoRef === chave){ return false; }
-    /* padBonus: ações padrão extras ganhas antes da vez (efeito "+1 ação" de uma técnica): entram agora, como uso negativo */
-    var b = Math.max(0, Math.min(9, parseInt(act.padBonus, 10) || 0));
-    act.padUsed = -b; act.movUsed = 0; act.turnoRef = chave; delete act.padBonus;
+    /* padBonus / movBonus: ações extras ganhas antes da vez (técnica "+1 ação", Ação de movimento cedida):
+       entram agora, como uso negativo. Iniciativa dominante (Maestro): +1 ação padrão na 1ª rodada. */
+    var b = Math.max(0, Math.min(9, parseInt(act.padBonus, 10) || 0)), mb = Math.max(0, Math.min(9, parseInt(act.movBonus, 10) || 0));
+    if(window.WW_REGRAS && window.WW_REGRAS.dominante(chave, S, parts)){ b++; }
+    act.padUsed = -b; act.movUsed = -mb; act.turnoRef = chave; delete act.padBonus; delete act.movBonus;
     return true;
   }
 };

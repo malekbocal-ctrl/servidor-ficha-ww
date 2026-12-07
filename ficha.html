@@ -110,6 +110,7 @@ input[type=range]::-moz-range-thumb{width:6px;height:26px;border-radius:2px;bord
 .sw input:checked+.trk::after{transform:translateX(14px)}
 .sw input:focus-visible+.trk{outline:2px solid var(--sea);outline-offset:2px}
 .sw input:checked~.lbl-t{color:var(--ink);font-weight:700}
+.sw.off{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){.sw .trk,.sw .trk::after{transition:none}}
 .sub{margin:16px 0 8px;color:var(--muted);font-size:.95rem}
 .fsdm{margin:8px 0 0;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 26px}
@@ -573,7 +574,7 @@ body:not(.play) .item.awake .use{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="common.js?v=8"></script>
+<script src="common.js?v=11"></script>
 <script>
 (function(){
   var msg = document.getElementById("boot-msg"), main = document.getElementById("sheet-main");
@@ -713,7 +714,7 @@ body:not(.play) .item.awake .use{display:none}
       });
     }, 5000);
     var s = document.createElement("script");
-    s.src = "sheet.js?v=21";
+    s.src = "sheet.js?v=23";
     s.onload = function(){ window.CLOUD.armed = true; msg.hidden = true; main.classList.remove("loading"); say("Salvo na nuvem ✓", "ok"); };
     s.onerror = function(){ fail("Não foi possível carregar o arquivo sheet.js."); };
     document.body.appendChild(s);

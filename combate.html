@@ -506,7 +506,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="common.js?v=8"></script>
+<script src="common.js?v=11"></script>
 <script>
 (function(){
   /* Tabuleiro de N × N casas; cada casa vale M_CASA metros (9 m = 6 casas) */
@@ -817,7 +817,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         d.S = d.S || {};
         var A = d.S.act = (d.S.act && typeof d.S.act === "object" && !Array.isArray(d.S.act)) ? d.S.act : {};
         if(window.WW_REGRAS){ window.WW_REGRAS.imprudente(d.S); A = d.S.act; }   // Imprudente: 2 ações de movimento
-        if(window.WW_TURNO){ window.WW_TURNO.zerar(A, chaveVez()); }   // turno novo ainda não zerado
+        if(window.WW_TURNO){ window.WW_TURNO.zerar(A, chaveVez(), d.S, C.parts); }   // turno novo ainda não zerado
         var mx = parseInt(A.movMax, 10); mx = isNaN(mx) ? 1 : mx;
         var us = parseInt(A.movUsed, 10); us = isNaN(us) ? 0 : us;
         if(us >= mx){ throw new Error("sem ação de movimento neste turno."); }
@@ -945,7 +945,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   function costEst(c){ var m = /(\d+)\s*EST/i.exec(c || ""); return m ? +m[1] : null; }
   function costUses(c){ var m = /^\s*(\d+)\s*x/i.exec(c || ""); return m ? +m[1] : null; }
   /* Mesmo cálculo da ficha (sheet.js → atkMod), a partir dos dados salvos */
-  function modOf(d, t){
+  function modOf(d, t, npc){
     var B = d.BASE || {}, A = {fo:0, des:0, agi:0, eng:0, vig:0, int:0}, BON = d.BONUS || {}, SW = d.SW || {};
     Object.keys(A).forEach(function(k){ A[k] = Math.max(0, num(B[k]) || 0); });
     var dsp = d.S && Array.isArray(d.S.despertar) ? d.S.despertar[0] : null;
@@ -953,7 +953,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       var AB = {FOR:"fo", DEX:"des", AGI:"agi", ENG:"eng", VIG:"vig", INT:"int"}, re = /([+\-−]?\s*\d+)\s*(FOR|DEX|AGI|ENG|VIG|INT)/gi, m;
       while((m = re.exec(dsp.d || ""))){ var n = parseInt(m[1].replace("−", "-").replace(/\s/g, ""), 10); if(!isNaN(n)){ A[AB[m[2].toUpperCase()]] += n; } }
     }
-    var b = function(k){ return num(BON[k]) || 0; };
+    /* Ficha de jogador ainda não aberta depois da Atualização 18: o bônus de CC/CD posto à mão (Boxe, Atirador…)
+       não vale mais; os bônus das aptidões entram sozinhos. NPC mantém o que tem. */
+    var velha = !d.calc2 && !npc, AP = window.WW_REGRAS ? window.WW_REGRAS.aptBonus(d.S) : {};
+    var b = function(k){ return (velha && (k === "cc" || k === "cd") ? 0 : num(BON[k]) || 0) + (AP[k] || 0); };
     return t === "CD" ? 5 + (SW.cd ? A.fo : A.des) + b("cd") : t === "FS" ? 4 + (SW.fs ? A.des : A.fo) + b("fs")
          : t === "TC" ? 2 + (SW.tc ? A.fo : A.des) + b("tc") : 5 + (SW.cc ? A.des : A.fo) + b("cc");
   }
@@ -1048,7 +1051,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     zerP = window.WW_FICHA.patch(id, function(d){
       d.S = d.S || {};
       d.S.act = (d.S.act && typeof d.S.act === "object" && !Array.isArray(d.S.act)) ? d.S.act : {};
-      if(!window.WW_TURNO.zerar(d.S.act, k)){ return false; }
+      if(!window.WW_TURNO.zerar(d.S.act, k, d.S, C.parts)){ return false; }
     }).catch(function(e){ if(zerado === k){ zerado = ""; } say("Não foi possível zerar as ações do turno: " + (e && e.message || e), "err"); });
   }
   function startAim(p, ev){
@@ -1153,13 +1156,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       body.appendChild(el("div", "grp", L[1]));
       if(!L[2].length){ body.appendChild(el("p", "empty", L[0] === "atk" ? "Nenhum ataque na ficha." : "Nenhuma técnica na ficha.")); return; }
       L[2].forEach(function(it){
-        var why = whyNot(dt, a.p, it, L[0]), t = L[0] === "tec" ? "TC" : (it.t || "CC"), m = modOf(dt, t) + acBonus(a.p.id), fx = fxOf(it, L[0], a.p.id);
-        if(!why && fx && fx.t !== "cobertura" && !a.tid){ why = "mire numa peça (o aliado que recebe o efeito)"; }
+        var why = whyNot(dt, a.p, it, L[0]), t = L[0] === "tec" ? "TC" : (it.t || "CC"), m = modOf(dt, t, info(a.p.id).npc) + acBonus(a.p.id), fx = fxOf(it, L[0], a.p.id);
+        if(!why && fx && fx.t !== "cobertura" && !a.tid){ why = "mire numa peça (o " + (L[0] === "hab" ? "companheiro" : "aliado") + " que recebe o efeito)"; }
         var b = el("button", "opt", it.n || "Sem nome"); b.type = "button";
         var info2 = [L[0] === "tec" ? "Técnica" : it === FREE ? "Freestyle" : t, "d20 " + fmtMod(m), ACTN[actOf(it)]];
         if(L[0] === "hab"){ var ul = usesLeft(dt, it); info2 = ["Habilidade", ACTN[actOf(it)]]; if(ul !== null){ info2.push("usos " + ul + "/" + costUses(it.c)); } else if((it.c || "").trim()){ info2.push(it.c.trim()); } }
         if(L[0] === "tec" && (it.c || "").trim()){ info2.push(it.c.trim()); }
-        if(fx){ info2[1] = fxTxt(fx); }   // técnica de efeito: não rola d20
+        if(fx){ if(L[0] === "hab"){ info2.splice(1, 0, fxTxt(fx)); } else { info2[1] = fxTxt(fx); } }   // técnica de efeito: não rola d20
         if(it === FREE){ var fe = fsEst(dt), fd = dmgOf(FREE, "atk", dt); if(fd){ info2.push(fd.n + "d" + fd.sides + (fd.flat ? fmtMod(fd.flat) : "")); } if(fe){ info2.push(fe + " EST"); } if(!temFruta(dt)){ info2.push("sem fruta"); } }
         b.appendChild(el("small", "", why ? "Indisponível: " + why : info2.join(" · ")));
         b.disabled = !!why;
@@ -1176,9 +1179,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     (first || cx).focus({preventScroll:true});
   }
   /* ---- Efeitos especiais de técnica: lista fixa em common.js (WW_TEC_FX), presa ao personagem e ao nome da técnica ---- */
-  function fxOf(it, kind, pid){ return kind === "tec" && it && window.WW_TEC_FX ? window.WW_TEC_FX.de(info(pid).nome, it.n) : null; }
+  function fxOf(it, kind, pid){
+    if(kind === "hab" && it){   // habilidades de classe com efeito no companheiro
+      var hn = normName(it.n);
+      return hn === "incentivar" ? {t: "vantagem"} : hn === "acaodemovimentocedida" ? {t: "mov"} : null;
+    }
+    return kind === "tec" && it && window.WW_TEC_FX ? window.WW_TEC_FX.de(info(pid).nome, it.n) : null;
+  }
   function fxTxt(fx){
     return fx.t === "acao" ? "alvo ganha +1 ação padrão" : fx.t === "cobertura" ? "ataque de cobertura"
+      : fx.t === "mov" ? "alvo ganha +1 ação de movimento" : fx.t === "vantagem" ? "alvo ganha vantagem por 1 turno"
       : "alvo ganha +" + (num(fx.n) || 0) + " no acerto por " + (num(fx.d) || 1) + (num(fx.d) === 1 || !num(fx.d) ? " turno" : " turnos");
   }
   /* Bônus no acerto das condições da peça (ex.: Ponto Fraco +8) */
@@ -1195,6 +1205,22 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         else { A.padBonus = (parseInt(A.padBonus, 10) || 0) + 1; }                       // entra quando a vez dele começar
       }).then(function(){ return quem + " ganha +1 ação padrão" + (C.turn === alvo ? " neste turno" : " no próximo turno"); });
     }
+    if(fx.t === "mov"){   // Ação de movimento cedida
+      return window.WW_FICHA.patch(alvo, function(d){
+        d.S = d.S || {};
+        var A = d.S.act = (d.S.act && typeof d.S.act === "object" && !Array.isArray(d.S.act)) ? d.S.act : {};
+        var k = C.turn === alvo ? chaveVez() : null;
+        if(k && A.turnoRef === k){ A.movUsed = (parseInt(A.movUsed, 10) || 0) - 1; }
+        else { A.movBonus = (parseInt(A.movBonus, 10) || 0) + 1; }
+      }).then(function(){ return quem + " ganha +1 ação de movimento" + (C.turn === alvo ? " neste turno" : " no próximo turno"); });
+    }
+    if(fx.t === "vantagem"){   // Incentivar: vantagem até o fim do próximo turno do alvo (soma com as outras: cada vantagem é mais um d20)
+      var pv = part(alvo);
+      if(!pv){ return Promise.reject(new Error(quem + " não está no tabuleiro.")); }
+      var ja = window.WW_REGRAS ? window.WW_REGRAS.vantagem({classes: (F[alvo] && F[alvo].cls) || []}, "CC", condsOf(pv.cond)).dados : 1;
+      if(!addCond(pv, "Vantagem (" + (item || "Incentivar") + ")", 1)){ return Promise.reject(new Error("máximo de condições.")); }
+      return Promise.resolve(quem + " ganha vantagem" + (ja > 1 ? " (já tinha: fica com " + window.WW_REGRAS.vantagemNome(ja + 1).toLowerCase() + ")" : "") + " por 1 turno");
+    }
     if(fx.t === "acerto"){
       var p = part(alvo), n = Math.max(1, num(fx.n) || 1), t = Math.max(1, num(fx.d) || 1);
       if(!p){ return Promise.reject(new Error(quem + " não está no tabuleiro.")); }
@@ -1204,8 +1230,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     return Promise.reject(new Error("efeito desconhecido."));
   }
   /* Usou uma técnica de efeito: o mestre aplica na hora; o jogador manda um pedido para o mestre confirmar */
-  function fxResult(a, g, body, nome){
-    var fx = fxOf(g.cur, "tec", a.p.id), item = g.cur.n || "Técnica", res = el("div", "res");
+  function fxResult(a, g, body, nome, kind){
+    var fx = fxOf(g.cur, kind || "tec", a.p.id), item = g.cur.n || (kind === "hab" ? "Habilidade" : "Técnica"), res = el("div", "res");
     res.appendChild(el("b", "", item)); res.appendChild(document.createTextNode(" → " + a.alvo + ": " + fxTxt(fx)));
     res.appendChild(el("small", "", "Gastou: " + g.gasto.join(" · ")));
     res.lastChild.style.cssText = "display:block;color:var(--muted);font-size:.82rem;margin-top:4px";
@@ -1218,7 +1244,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       sayN("Escolha o ataque de cobertura contra " + a.alvo + " (não gasta ação):");
       var atks = [FREE].concat(Array.isArray(g.d.S && g.d.S.ataques) ? g.d.S.ataques : []);
       atks.forEach(function(x){
-        var why = whyNot(g.d, a.p, x, "atk", true), m = modOf(g.d, x.t || "CC") + acBonus(a.p.id);
+        var why = whyNot(g.d, a.p, x, "atk", true), m = modOf(g.d, x.t || "CC", info(a.p.id).npc) + acBonus(a.p.id);
         var b = el("button", "opt", x.n || "Ataque"); b.type = "button";
         b.appendChild(el("small", "", why ? "Indisponível: " + why : (x === FREE ? "Freestyle" : (x.t || "CC")) + " · d20 " + fmtMod(m)));
         b.disabled = !!why;
@@ -1250,7 +1276,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         var cur = it === FREE ? FREE : (Array.isArray(list) ? list : []).filter(function(x){ return x.id === it.id; })[0];
         if(!cur){ throw new Error("esse item não existe mais na ficha."); }
         S.act = (S.act && typeof S.act === "object" && !Array.isArray(S.act)) ? S.act : {};
-        if(C.turn === pid && window.WW_TURNO){ window.WW_TURNO.zerar(S.act, chaveVez()); }   // turno novo ainda não zerado
+        if(C.turn === pid && window.WW_TURNO){ window.WW_TURNO.zerar(S.act, chaveVez(), S, C.parts); }   // turno novo ainda não zerado
         d.S = S;
         var why = whyNot(d, a.p, cur, kind, cob); if(why){ throw new Error(why + "."); }
         var ac = actOf(cur), gasto = [];
@@ -1271,7 +1297,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       g.d = res.data;
       return g;
     }).then(function(g){
-      if(kind === "hab"){   // habilidade: gasta a ação e o uso, registra e avisa; não rola d20
+      if(kind === "hab" && !fxOf(g.cur, kind, pid)){   // habilidade: gasta a ação e o uso, registra e avisa; não rola d20
         body.textContent = "";
         var hr = el("div", "res"), hn = g.cur.n || "Habilidade";
         hr.appendChild(el("b", "", hn)); hr.appendChild(document.createTextNode(" → " + a.alvo));
@@ -1292,7 +1318,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       }
       if(fxOf(g.cur, kind, pid)){   // técnica de efeito: não rola d20
         body.textContent = "";
-        fxResult(a, g, body, nome);
+        fxResult(a, g, body, nome, kind);
         var ft0 = el("footer"); ft0.appendChild(el("span", "sp"));
         var ok0 = el("button", "mini", "Fechar"); ok0.type = "button"; ok0.addEventListener("click", closeMenu); ft0.appendChild(ok0);
         body.appendChild(ft0); (body.querySelector("button.opt:not([disabled])") || ok0).focus({preventScroll:true});
@@ -1300,13 +1326,20 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         if(me.master && F[pid]){ F[pid].est = num(g.d.est); syncInfo(pid); persist(); render(); }
         return;
       }
-      var bon = acBonus(pid), t = kind === "tec" ? "TC" : (g.cur.t || "CC"), m = modOf(g.d, t) + bon, r = die(20), tot = r + m, cr = r >= 19;   // crítico: 19 ou 20
+      var bon = acBonus(pid), t = kind === "tec" ? "TC" : (g.cur.t || "CC"), m = modOf(g.d, t, info(pid).npc) + bon;
+      /* vantagem (classe e condições "Vantagem…" da peça): rola 2 ou 3 d20 e fica o maior */
+      var vt = window.WW_REGRAS ? window.WW_REGRAS.vantagem(g.d.S, t, part(pid) ? condsOf(part(pid).cond) : []) : {dados: 1, fontes: []};
+      var rr = window.WW_REGRAS ? window.WW_REGRAS.d20(vt.dados, die) : {r: die(20), rolls: []};
+      var r = rr.r, tot = r + m, cr = r >= 19;   // crítico: 19 ou 20
+      var dTxt = vt.dados > 1 ? (vt.dados === 3 ? "3d20" : "2d20") + " [" + rr.rolls.join(", ") + "] → " + r : "d20 [" + r + "]";
+      var vTxt = vt.dados > 1 ? window.WW_REGRAS.vantagemNome(vt.dados) + ": " + vt.fontes.join(", ") : "";
       var rotulo = kind === "tec" ? "Técnica" : g.cur === FREE ? "Freestyle" : t;
       body.textContent = "";
       var res = el("div", "res");
       var titulo = (cob ? "Cobertura: " : "") + (g.cur === FREE ? "Freestyle" : (g.cur.n || "Ataque") + " (" + rotulo + ")") + (bon ? " [" + fmtMod(bon) + " de condição]" : "");
-      res.appendChild(document.createTextNode(titulo + ": d20 [" + r + "] " + fmtMod(m) + " = "));
+      res.appendChild(document.createTextNode(titulo + ": " + dTxt + " " + fmtMod(m) + " = "));
       res.appendChild(el("b", "", String(tot)));
+      if(vTxt){ var vEl = el("small", "", vTxt); vEl.style.cssText = "display:block;color:var(--gold);font-size:.82rem;margin-top:2px"; res.appendChild(vEl); }
       if(cr){ res.appendChild(el("div", "crit", "Crítico! Acerto garantido e +2 dados de dano")); }
       if(r === 1){ res.appendChild(el("div", "fail", "Falha crítica...")); }
       res.appendChild(el("small", "", "Gastou: " + g.gasto.join(" · ")));
@@ -1321,12 +1354,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       say("🎯 " + nome + " → " + a.alvo + ": " + (g.cur.n || "Ataque") + " = " + tot + (cr ? " (crítico!)" : r === 1 ? " (falha crítica)" : ""), r === 1 ? "err" : "ok");
       if(mira){ mira = false; $("mira").setAttribute("aria-pressed", "false"); }
       if(me.master && F[pid]){ F[pid].est = num(g.d.est); syncInfo(pid); persist(); render(); }
-      log("ataque", "🎯 " + nome + " → " + a.alvo + " (" + fmtM(a.dist * M_CASA) + "): " + titulo + " · d20 [" + r + "] " + fmtMod(m) + " = " + tot +
+      log("ataque", "🎯 " + nome + " → " + a.alvo + " (" + fmtM(a.dist * M_CASA) + "): " + titulo + " · " + dTxt + " " + fmtMod(m) + " = " + tot + (vTxt ? " (" + vTxt.toLowerCase() + ")" : "") +
         (cr ? " · crítico!" : r === 1 ? " · falha crítica" : "") + " · gastou " + g.gasto.join(", "),
         {de: pid, alvo: a.tid, d20: r, total: tot, item: g.cur.n || "", anim: animKind(t)});
       if(a.tid){ animar(animKind(t), pid, a.tid); }
       // Discord: mesmo canal das rolagens da ficha (respeita a opção "Enviar rolagens" deste navegador)
-      dcRoll(pid, "🎯 **" + nome + "** → **" + a.alvo + "** (" + fmtM(a.dist * M_CASA) + ") — " + titulo + ": d20 [" + r + "] " + fmtMod(m) + " = **" + tot + "**" +
+      dcRoll(pid, "🎯 **" + nome + "** → **" + a.alvo + "** (" + fmtM(a.dist * M_CASA) + ") — " + titulo + ": " + dTxt + " " + fmtMod(m) + " = **" + tot + "**" + (vTxt ? "\n-# " + vTxt : "") +
         (cr ? "\n✨ Crítico! Acerto garantido e +2 dados de dano" : r === 1 ? "\n💀 Falha crítica..." : "") + "\n-# Gastou: " + g.gasto.join(" · "), dc);
     }).catch(function(e){
       body.textContent = "";
@@ -2124,7 +2157,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       o.nome = f.nome || "Sem nome"; o.owner_id = f.owner_id; o.ownerName = (f.profiles && f.profiles.display_name) || "";
       o.npc = !!f.npc; o.temp = !!f.temp;
       if(f.portrait !== undefined){ o.portrait = f.portrait || ""; }
-      o.desl = deslOf(f);
+      o.desl = deslOf(f); o.cls = Array.isArray(f.cls) ? f.cls : (o.cls || []);
       o.aw = f.aw === true || f.aw === "true";   // despertado: aura no token
       if(!busy[f.id]){   // não sobrescreve um valor que o mestre acabou de mudar
         o.hp = num(f.hp); o.hpm = num(f.hpm); o.est = num(f.est); o.estm = num(f.estm);
@@ -2269,7 +2302,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         classes:[], apt:{}, poly:"", dmUsed:0, act:{padMax:1, movMax:1, padUsed:0, movUsed:0}},
       BASE:{fo:0, des:0, agi:Math.max(0, o.desl - 5), eng:0, vig:0, int:0},
       BONUS:{cc:o.acerto - 5, cd:0, esqv:0, fs:0, tc:0}, SW:{cc:false, cd:false, fs:false, tc:false},
-      seed2:true, uses:{}, nid:100, aw:false, hp:String(hpm), est:String(estm), hpm:hpm, estm:estm};
+      seed2:true, calc2:true, uses:{}, nid:100, aw:false, hp:String(hpm), est:String(estm), hpm:hpm, estm:estm};
   }
   $("npc-form").addEventListener("submit", function(ev){
     ev.preventDefault();
