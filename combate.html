@@ -974,7 +974,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   /* Habilidades ativas da ficha que gastam ação padrão ou de movimento: entram no menu de mira */
   function habsOf(d){
     var S = (d && d.S) || {};
-    return (Array.isArray(S.ativas) ? S.ativas : []).filter(function(x){ return x && actOf(x) !== "livre"; });
+    // Giro de dano e Golpe de doutrina só acontecem depois de um acerto (na caixa de dano), nunca pelo menu
+    return (Array.isArray(S.ativas) ? S.ativas : []).filter(function(x){
+      return x && actOf(x) !== "livre" && ["girodedano", "golpededoutrina"].indexOf(normName(x.n)) < 0;
+    });
   }
   function actOf(it){ return ["padrao", "mov", "livre"].indexOf(it.act) > -1 ? it.act : "padrao"; }
   function actState(d){

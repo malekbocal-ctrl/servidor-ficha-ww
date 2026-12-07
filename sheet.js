@@ -40,18 +40,18 @@ var CLASSES = [
     ["passivas","Artes marciais vantajosas","","Vantagem em testes que utilizam arte marcial."],
     ["passivas","Determinação +1","","+1 ponto de determinação: ganha mais uma aptidão Duro de Matar grátis."],
     ["passivas","Bloquear agressivo","","Ganha a aptidão Bloqueio Agressivo grátis. O contador de pontos já aplica."],
-    ["ativas","Giro de dano","1x por combate","Gira o dano duas vezes em um inimigo específico."]
+    ["ativas","Giro de dano","1x por combate","Gira o dano duas vezes em um inimigo específico.","livre"]
   ]},
   {n:"Infantaria", tag:"Doutrinas armadas e Criação grátis", free:{"Criação":2}, items:[
     ["passivas","Doutrina armada vantajosa","","Vantagem em testes utilizando qualquer doutrina armada."],
     ["passivas","Doutrina Polivalente","","Escolha 1 doutrina grátis entre Espadachim, Boxe, Atirador ou Black Leg (seletor no quadro da classe Infantaria)."],
-    ["ativas","Golpe de doutrina","3x por combate","Sangramento, queimação e atordoamento sempre garantidos em qualquer ataque utilizando sua doutrina."]
+    ["ativas","Golpe de doutrina","3x por combate","Sangramento, queimação e atordoamento sempre garantidos em qualquer ataque utilizando sua doutrina.","livre"]
   ]},
   {n:"Maestro", tag:"Apoio à tripulação e controle de turnos", free:{}, items:[
-    ["ativas","Incentivar","3x por combate","Dá vantagem nos testes de companheiros de tripulação."],
+    ["ativas","Incentivar","3x por combate","Dá vantagem nos testes de companheiros de tripulação.","padrao"],
     ["ativas","Ação de movimento cedida","","Pode abrir mão da sua ação de movimento para que um companheiro tenha uma ação de movimento extra no próximo turno.","mov"],
     ["passivas","Iniciativa dominante","","Sempre que tirar o maior resultado de iniciativa em um combate, começa podendo atacar duas vezes ou se movimentar duas vezes."],
-    ["ativas","Maestro dos turnos","1x por sessão","Define a ordem dos turnos em um combate: decide quem vai primeiro, segundo, por último e assim por diante."]
+    ["ativas","Maestro dos turnos","1x por sessão","Define a ordem dos turnos em um combate: decide quem vai primeiro, segundo, por último e assim por diante. Ação livre, só na 1ª rodada do combate.","livre"]
   ]}
 ];
 var APTS = [
@@ -644,6 +644,8 @@ function refreshUI(){
       if(uses[it.id] === undefined || uses[it.id] > x){ uses[it.id] = x; }
       u.hidden = false; u.textContent = pl ? "Usar" : "Usar (" + uses[it.id] + "/" + x + ")"; u.disabled = uses[it.id] <= 0;
       chip = "Usos " + uses[it.id] + "/" + x;
+      var r1 = maestroTurnosBloq(it);   // Maestro dos turnos: só na 1ª rodada de um combate
+      if(r1){ u.disabled = true; } u.title = r1;
     } else { u.hidden = true; chip = (it.c || "").trim(); }
     if(r.ch.textContent !== chip){ r.ch.textContent = chip; }
     r.ch.hidden = !chip;
@@ -669,7 +671,7 @@ function acCombate(){
   var p = e && Array.isArray(e.parts) ? e.parts.filter(function(x){ return String(x.id) === String(CLOUD.id); })[0] : null;
   return p && Array.isArray(p.cond) ? p.cond.reduce(function(s, c){ return s + (parseInt(c && c.ac, 10) || 0); }, 0) : 0;
 }
-window.addEventListener("ww-combate", function(){ rollAtkLabels(); if(isPlay()){ updSession(); } });
+window.addEventListener("ww-combate", function(){ refreshUI(); rollAtkLabels(); });
 function atkMod(t){
   var A = effAttrs(), ac = acCombate();
   return ac + (t === "CD" ? 5 + (SW.cd ? A.fo : A.des) + BONUS.cd + aptB("cd") : t === "FS" ? 4 + (SW.fs ? A.des : A.fo) + BONUS.fs : t === "TC" ? 2 + (SW.tc ? A.fo : A.des) + BONUS.tc : 5 + (SW.cc ? A.des : A.fo) + BONUS.cc + aptB("cc"));
@@ -776,6 +778,13 @@ function toggleAwake(){
   show();
 }
 
+/* Maestro dos turnos só pode ser usado na 1ª rodada de um combate ativo: devolve o motivo do bloqueio ("" = pode) */
+function maestroTurnosBloq(it){
+  if(!it || it.n !== "Maestro dos turnos" || it.cls !== "Maestro"){ return ""; }
+  var row = window.WW_COMBATE, e = row && row.ativo && row.estado;
+  if(!e){ return "Só na 1ª rodada de um combate"; }
+  return (parseInt(e.round, 10) || 1) === 1 ? "" : "Só na 1ª rodada do combate (agora é a rodada " + e.round + ")";
+}
 function mkItem(sec, it){
   var d = el("div", "item" + (sec === "despertar" ? " awake" : ""));
   var h = el("div", "head");
@@ -788,7 +797,10 @@ function mkItem(sec, it){
     if(sec === "despertar"){ toggleAwake(); return; }
     var e = costEst(it.c), x = costUses(it.c);
     if(e !== null){ spend(e); }
-    else if(x !== null && uses[it.id] > 0){ uses[it.id]--; show(); }
+    else if(x !== null && uses[it.id] > 0){
+      var r1 = maestroTurnosBloq(it); if(r1){ toast(r1 + "."); return; }
+      uses[it.id]--; show();
+    }
   });
   var ex = el("button", "ico exp"); ex.type = "button"; ex.textContent = "▾"; ex.setAttribute("aria-label", "Mostrar descrição");
   ex.addEventListener("click", function(){ d.classList.toggle("open"); });
@@ -1236,6 +1248,15 @@ function normalizeS(){
   });
   APTS.forEach(function(a){ var v = parseInt(S.apt[a.n], 10); S.apt[a.n] = isNaN(v) || v < 0 ? 0 : v; });
   if(reclassify()){ salvarMigracao(); }
+  /* Ação que cada habilidade ativa de classe gasta (Atualização 21): aplica uma vez nas fichas existentes;
+     depois o tipo de ação pode ser mudado à mão na ficha */
+  if(!(S.actV >= 1)){
+    S.ativas.forEach(function(x){
+      var c = x && x.cls ? classObj(x.cls) : null, def = c ? c.items.filter(function(a){ return a[0] === "ativas" && a[1] === x.n; })[0] : null;
+      if(def && def[4] && x.act !== def[4]){ x.act = def[4]; }
+    });
+    S.actV = 1; salvarMigracao();
+  }
   /* Textos antigos do Combatente: Bloquear agressivo e Determinação +1 agora são aptidões grátis */
   S.passivas.forEach(function(x){
     if(x.cls === "Combatente" && x.d === "+1 ponto de determinação."){ x.d = "+1 ponto de determinação: ganha mais uma aptidão Duro de Matar grátis."; }
