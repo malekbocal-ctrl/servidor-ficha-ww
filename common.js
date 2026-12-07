@@ -61,6 +61,31 @@
   };
 })();
 
+/* Regras ligadas a classes e aptidões, usadas igual pela ficha e pelo combate. S = data.S da ficha. */
+window.WW_REGRAS = {
+  /* Black Leg (comprada ou escolhida na Doutrina Polivalente da Infantaria) */
+  blackLeg: function(S){
+    S = S || {};
+    var cls = Array.isArray(S.classes) ? S.classes : [], apt = S.apt || {};
+    return (parseInt(apt["Black Leg"], 10) || 0) > 0 || (S.poly === "Black Leg" && cls.indexOf("Infantaria") > -1);
+  },
+  parrudo: function(S){ return (parseInt(((S || {}).apt || {})["Parrudo"], 10) || 0) > 0; },
+  /* Deslocamento em metros: 5 + AGI, +4 m com Black Leg, −5 m com Parrudo (nunca abaixo de 0) */
+  desl: function(agi, S){ return Math.max(0, 5 + Math.max(0, agi || 0) + (this.blackLeg(S) ? 4 : 0) - (this.parrudo(S) ? 5 : 0)); },
+  /* Imprudente (Movimento duplo): começa com 2 ações de movimento por turno.
+     Aplica uma vez (marca act.impMov); depois o valor pode ser mudado à mão. Sem a classe, desfaz.
+     Devolve true se mudou algo. */
+  imprudente: function(S){
+    if(!S){ return false; }
+    var cls = Array.isArray(S.classes) ? S.classes : [], tem = cls.indexOf("Imprudente") > -1;
+    var a = S.act = (S.act && typeof S.act === "object" && !Array.isArray(S.act)) ? S.act : {};
+    var mx = parseInt(a.movMax, 10); mx = isNaN(mx) ? 1 : mx;
+    if(tem && !a.impMov){ a.movMax = Math.max(2, mx); a.impMov = true; return true; }
+    if(!tem && a.impMov){ a.movMax = Math.max(1, mx - 1); delete a.impMov; return true; }
+    return false;
+  }
+};
+
 /* Turno do combate: quando chega a vez de uma ficha, as ações dela (padrão e movimento) voltam a zero.
    S.act.turnoRef guarda qual turno já foi zerado, para zerar uma vez só por turno. */
 window.WW_TURNO = {

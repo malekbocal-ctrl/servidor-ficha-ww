@@ -18,6 +18,7 @@ var ABBR = {FOR:"fo",DEX:"des",AGI:"agi",ENG:"eng",VIG:"vig",INT:"int"};
 /* POINTS: limite de pontos da ficha. Padrão 120; uma ficha pode ter outro limite salvo em data.ptsMax */
 var POINTS_PADRAO = 120, POINTS = POINTS_PADRAO, CLASS_COST = 20, MAX_CLASSES = 2, FUNC_COST = 5;
 /* Deslocamento em metros; no tabuleiro cada casa vale 1,5 m (9 m = 6 casas) */
+function deslM(agi){ return window.WW_REGRAS ? window.WW_REGRAS.desl(agi, S) : 5 + agi; }   // 5 + AGI (+4 m com Black Leg)
 function deslTxt(m){ m = Math.max(0, m); var c = Math.floor(m / 1.5 + 1e-9); return m + " m (" + c + (c === 1 ? " casa" : " casas") + ")"; }
 /* Cada função de bordo custa FUNC_COST pts. Várias funções são separadas por vírgula, / ou ; */
 function funcCount(){
@@ -131,6 +132,7 @@ function toggleClass(c){
     if(!canSpend(CLASS_COST)){ return; }
     S.classes.push(c.n); addClassItems(c); clsPick = false;
   }
+  if(window.WW_REGRAS){ window.WW_REGRAS.imprudente(S); }   // pegou ou tirou Imprudente: ajusta as ações de movimento
   syncClasse(); renderAll(); show();
 }
 function buyApt(a){
@@ -348,7 +350,7 @@ function updSession(){
     $id("ses-" + g[1] + "b").style.width = (m > 0 ? 100 * s.value / m : 0) + "%";
   });
   var kv = $id("ses-kv"); kv.textContent = "";
-  [["Deslocamento", deslTxt(5 + A.agi)],["Esquiva", 5 + A.agi + BONUS.esqv], ["CC", fmtMod(atkMod("CC"))],
+  [["Deslocamento", deslTxt(deslM(A.agi))],["Esquiva", 5 + A.agi + BONUS.esqv], ["CC", fmtMod(atkMod("CC"))],
    ["CD", fmtMod(atkMod("CD"))], ["Freestyle", fmtMod(atkMod("FS"))], ["Técnica", fmtMod(atkMod("TC"))]].forEach(function(x){
     var d = el("div"), s = el("span"), b = el("b");
     s.textContent = x[0]; b.textContent = x[1];
@@ -525,7 +527,7 @@ function renderStats(){
     if(val !== null){ v.textContent = val; v.classList.toggle("up", val > base); }
   });
   document.querySelectorAll(".sw input").forEach(function(i){ i.checked = !!SW[i.getAttribute("data-k")]; });
-  document.getElementById("desl").textContent = deslTxt(5 + A.agi);
+  document.getElementById("desl").textContent = deslTxt(deslM(A.agi));
   syncGauges();
 }
 
@@ -1141,6 +1143,7 @@ function normalizeS(){
   if(POLY.indexOf(S.poly) < 0 || S.classes.indexOf("Infantaria") < 0){ S.poly = ""; }
   S.dmUsed = Math.max(0, parseInt(S.dmUsed, 10) || 0);
   if(!S.act || typeof S.act !== "object" || Array.isArray(S.act)){ S.act = {}; }
+  if(window.WW_REGRAS){ window.WW_REGRAS.imprudente(S); }   // Imprudente: 2 ações de movimento por padrão
   ["pad", "mov"].forEach(function(k){
     var m = parseInt(S.act[k + "Max"], 10), u = parseInt(S.act[k + "Used"], 10);
     S.act[k + "Max"] = isNaN(m) ? 1 : Math.max(0, Math.min(9, m));
